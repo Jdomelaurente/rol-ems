@@ -174,15 +174,15 @@ export default function AdminPaddleManagementPage() {
           </Link>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <p className="text-xs uppercase tracking-[0.18em] text-[#E1A728]">Inventory & Equipment</p>
-              <h1 className="mt-1 font-serif text-4xl text-[#1E5336]">Admin Paddle Management</h1>
+              <p className="text-xs uppercase tracking-[0.18em] text-[#E1A728]">Pro Shop & Equipment</p>
+              <h1 className="mt-1 font-serif text-4xl text-[#1E5336]">Shop Paddle Rental Management</h1>
               <p className="mt-1 text-xs text-[#6B756B]">
-                Changes made here immediately synchronize to the public User Display, Court Booking, and Open Play pages.
+                Changes made here immediately synchronize to the public Shop & Paddle Rental display, Court Booking, and Open Play pages.
               </p>
             </div>
             <div className="flex items-center gap-2">
               <Link
-                href="/pickleball/paddles"
+                href="/pickleball/shop?tab=rentals"
                 target="_blank"
                 className="inline-flex items-center gap-1.5 border border-[#1E5336] text-[#1E5336] px-3.5 py-2.5 text-xs font-bold uppercase tracking-wider hover:bg-[#1E5336] hover:text-white transition shadow-sm bg-white"
               >

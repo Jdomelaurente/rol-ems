@@ -38,13 +38,13 @@ export const tournamentSubLinks = [
 export const shopSubLinks = [
   {
     href: '/pickleball/shop',
-    label: 'Pro Shop',
-    description: 'Balls, overgrips, lead tape & gear',
+    label: 'Pro Shop & Merchandise',
+    description: 'Balls, overgrips, lead tape & court gear',
     icon: ShoppingBag,
   },
   {
     href: '/pickleball/paddles',
-    label: 'Paddle Rental Center',
+    label: 'Shop Paddle Rentals',
     description: 'Racket rentals, live on-court stock & checkouts',
     icon: Disc,
   },

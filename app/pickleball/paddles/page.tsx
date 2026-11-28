@@ -1,11 +1,12 @@
 'use client'
 
 import React, { useState } from 'react'
+import Link from 'next/link'
 import { usePickleball } from '@/context/PickleballContext'
 import { Paddle, PaddleType, PaymentMethod } from '@/lib/data'
 import ConsentCheckbox from '@/components/legal/ConsentCheckbox'
 import Navbar from '@/components/layout/Navbar'
-import { Disc, ShieldCheck, Zap, Layers, Filter, CheckCircle2, Clock, CalendarCheck, Users, Trophy } from 'lucide-react'
+import { Disc, ShieldCheck, Zap, Layers, Filter, CheckCircle2, Clock, CalendarCheck, Users, Trophy, ShoppingBag } from 'lucide-react'
 
 export default function PaddleRentalPage() {
   const { paddles, paddleRentals, openPlaySessions, rentPaddle } = usePickleball()
@@ -97,8 +98,13 @@ export default function PaddleRentalPage() {
         <div className="mx-auto max-w-7xl">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div>
-              <p className="text-xs uppercase tracking-[0.18em] text-[#E1A728]">Pickleball Gear & Equipment</p>
-              <h1 className="mt-2 font-serif text-4xl text-[#1E5336] sm:text-5xl">Paddle Rental Center</h1>
+              <div className="flex items-center gap-2">
+                <p className="text-xs uppercase tracking-[0.18em] text-[#E1A728]">Pickleball Gear & Equipment</p>
+                <span className="text-[9px] bg-[#1E5336]/10 text-[#1E5336] font-bold px-2 py-0.5 uppercase tracking-wider">
+                  Pro Shop & Rental Hub
+                </span>
+              </div>
+              <h1 className="mt-2 font-serif text-4xl text-[#1E5336] sm:text-5xl">Shop Paddle Rental Center</h1>
               <p className="mt-2 text-sm text-[#6B756B] max-w-2xl">
                 Elevate your game with top-tier pickleball paddles from Selkirk, Joola, CRBN, and Paddletek.
                 Rent a paddle for your Court Booking, Open Play session, or Tournament.
@@ -116,6 +122,26 @@ export default function PaddleRentalPage() {
       </section>
 
       <div className="mx-auto max-w-7xl px-6 py-8">
+        {/* Banner linking to Pro Shop merchandise */}
+        <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-[#1E5336]/20 bg-[#FDFBF7] p-4 shadow-xs">
+          <div className="flex items-center gap-3">
+            <div className="rounded bg-[#1E5336]/10 p-2 text-[#1E5336]">
+              <ShoppingBag size={20} />
+            </div>
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#1E5336]">Looking for Balls, Overgrips, or Edge Tape?</p>
+              <p className="text-[11px] text-[#6B756B]">Visit the official Pro Shop Merchandise catalog for tournament balls, grips, and court gear.</p>
+            </div>
+          </div>
+          <Link
+            href="/pickleball/shop?tab=merchandise"
+            className="inline-flex items-center justify-center gap-1.5 border border-[#1E5336] bg-[#1E5336] px-4 py-2 text-[10px] font-bold uppercase tracking-wider text-white hover:bg-[#153b26] transition shrink-0"
+          >
+            <span>Browse Pro Shop</span>
+            <span>→</span>
+          </Link>
+        </div>
+
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[#222222]/10 pb-4">
           <div className="flex items-center gap-2">
             <Filter size={16} className="text-[#1E5336]" />

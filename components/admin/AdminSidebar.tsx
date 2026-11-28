@@ -60,7 +60,7 @@ const allNavGroups: NavGroup[] = [
       { href: '/admin/queue', label: 'Pickleball Queue' },
       { href: '/admin/matches', label: 'Match & Scoring' },
       { href: '/admin/roulette', label: 'Roulette Pairing' },
-      { href: '/admin/paddles', label: 'Paddle Rental' },
+      { href: '/admin/paddles', label: 'Shop Paddle Rental' },
       { href: '/admin/tournaments', label: 'Tournaments' },
       { href: '/admin/coaching', label: 'Coaching & Lessons' },
       { href: '/admin/players', label: 'Player Management' },
