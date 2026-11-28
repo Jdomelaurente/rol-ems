@@ -82,9 +82,12 @@ export default function TournamentsPage() {
                 <div key={t.id} className="flex flex-col justify-between border border-[#222222]/10 bg-[#FDFBF7] p-6">
                   <div>
                     <div className="flex items-center justify-between border-b border-[#222222]/10 pb-3 mb-4">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="border border-[#1E5336]/20 px-2 py-0.5 text-[9px] uppercase tracking-[0.12em] font-bold text-[#1E5336]">
                           Pickleball
+                        </span>
+                        <span className="border border-[#1E5336]/30 bg-[#1E5336]/10 px-2 py-0.5 text-[9px] uppercase tracking-[0.12em] font-bold text-[#1E5336] rounded">
+                          {t.type || 'Low Beginners'}
                         </span>
                         <span className="border border-[#E1A728]/30 px-2 py-0.5 text-[9px] uppercase tracking-[0.12em] font-bold text-[#E1A728]">
                           {t.bracketFormat || 'Single Elimination'}
@@ -101,6 +104,7 @@ export default function TournamentsPage() {
                     <p className="mt-2 text-xs leading-5 text-[#6B756B]">{t.description}</p>
 
                     <div className="mt-6 border-t border-[#222222]/10 pt-4 space-y-2 text-xs">
+                      <div className="flex justify-between"><span className="text-[#6B756B]">Category</span><span className="font-bold text-[#1E5336]">{t.type || 'Low Beginners'}</span></div>
                       <div className="flex justify-between"><span className="text-[#6B756B]">Date & Time</span><span className="font-bold text-[#222222]">{t.date} · {t.time}</span></div>
                       <div className="flex justify-between"><span className="text-[#6B756B]">Location</span><span className="font-bold text-[#222222]">{t.location}</span></div>
                       <div className="flex justify-between"><span className="text-[#6B756B]">Fee</span><span className="font-bold text-[#1E5336]">₱{t.registrationFee} / Team</span></div>

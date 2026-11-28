@@ -1,16 +1,43 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { usePickleball } from '@/context/PickleballContext'
-import { Tournament, BracketMatch, TournamentPair, TournamentFormat, getPairDisplayName } from '@/lib/data'
-import { Trophy, Plus, ArrowLeft, Calendar, MapPin, Edit, Award, UserPlus, Users, Play, CheckCircle2, Shield, Zap, Sparkles, Layers } from 'lucide-react'
+import {
+  Tournament,
+  BracketMatch,
+  TournamentPair,
+  TournamentFormat,
+  getPairDisplayName,
+  TOURNAMENT_SKILL_CATEGORIES,
+} from '@/lib/data'
+import {
+  Trophy,
+  Plus,
+  ArrowLeft,
+  Calendar,
+  MapPin,
+  Edit,
+  Award,
+  UserPlus,
+  Users,
+  Play,
+  CheckCircle2,
+  AlertCircle,
+  Shield,
+  Zap,
+  Sparkles,
+  Layers,
+  Trash2,
+} from 'lucide-react'
 
 export default function AdminTournamentsPage() {
   const {
     tournaments,
     bracketMatches,
     createTournament,
+    updateTournament,
+    deleteTournament,
     addPairToTournament,
     updatePair,
     removePairFromTournament,
@@ -19,6 +46,8 @@ export default function AdminTournamentsPage() {
     updateMatchSchedule,
     generateBracketFromPairs,
     declareChampion,
+    aiQueuePlayers = [],
+    playerStats = [],
   } = usePickleball()
 
   const [selectedTournamentId, setSelectedTournamentId] = useState<string>('tourn-001')
@@ -30,6 +59,20 @@ export default function AdminTournamentsPage() {
   const [player1, setPlayer1] = useState('')
   const [player2, setPlayer2] = useState('')
   const [extraPlayersText, setExtraPlayersText] = useState('')
+  const [pairFormError, setPairFormError] = useState('')
+  const [isSavingPair, setIsSavingPair] = useState(false)
+
+  // Autocomplete player list from queue & player stats
+  const existingPlayerNames = useMemo(() => {
+    const set = new Set<string>()
+    aiQueuePlayers.forEach((p) => {
+      if (p.name && p.name.trim()) set.add(p.name.trim())
+    })
+    playerStats.forEach((p) => {
+      if (p.name && p.name.trim()) set.add(p.name.trim())
+    })
+    return Array.from(set).sort()
+  }, [aiQueuePlayers, playerStats])
 
   // Edit / Customize Pair Modal
   const [editingPair, setEditingPair] = useState<TournamentPair | null>(null)
@@ -63,30 +106,146 @@ export default function AdminTournamentsPage() {
   // Create Tournament Form
   const [newTournName, setNewTournName] = useState('')
   const [newTournFormat, setNewTournFormat] = useState<TournamentFormat>('pairing')
-  const [newTournType, setNewTournType] = useState('Open Category')
+  const [newTournType, setNewTournType] = useState('Low Beginners')
   const [newTournDate, setNewTournDate] = useState('2026-09-01')
   const [newTournFee, setNewTournFee] = useState(500)
   const [newTournLocation, setNewTournLocation] = useState('ROL-EMS Resort – Courts 1 & 2')
+
+  // Edit Tournament Form
+  const [isEditTournModalOpen, setIsEditTournModalOpen] = useState(false)
+  const [editTournName, setEditTournName] = useState('')
+  const [editTournType, setEditTournType] = useState('Low Beginners')
+  const [editTournDate, setEditTournDate] = useState('')
+  const [editTournTime, setEditTournTime] = useState('')
+  const [editTournLocation, setEditTournLocation] = useState('')
+  const [editTournFormat, setEditTournFormat] = useState<TournamentFormat>('pairing')
+  const [editTournFee, setEditTournFee] = useState(500)
+  const [editTournMaxTeams, setEditTournMaxTeams] = useState(16)
+  const [editTournPrize, setEditTournPrize] = useState('')
+  const [editTournStatus, setEditTournStatus] = useState<Tournament['status']>('upcoming')
+  const [editTournPublished, setEditTournPublished] = useState(true)
 
   const currentTournament = tournaments.find((t) => t.id === selectedTournamentId) || tournaments[0]
   const currentMatches = bracketMatches.filter((m) => !m.tournamentId || m.tournamentId === currentTournament?.id)
   const isTeamEvent = currentTournament?.format === 'team-event'
 
-  const handleAddPair = (e: React.FormEvent) => {
+  const handleOpenEditTournament = () => {
+    if (!currentTournament) return
+    setEditTournName(currentTournament.name)
+    setEditTournType(currentTournament.type || 'Low Beginners')
+    setEditTournDate(currentTournament.date)
+    setEditTournTime(currentTournament.time || '8:00 AM')
+    setEditTournLocation(currentTournament.location || 'ROL-EMS Resort – Courts 1 & 2')
+    setEditTournFormat(currentTournament.format || 'pairing')
+    setEditTournFee(currentTournament.registrationFee || 500)
+    setEditTournMaxTeams(currentTournament.maxTeams || 16)
+    setEditTournPrize(currentTournament.prizePool || '')
+    setEditTournStatus(currentTournament.status)
+    setEditTournPublished(currentTournament.published !== false)
+    setIsEditTournModalOpen(true)
+  }
+
+  const handleSaveTournamentEdit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!player1.trim() || !player2.trim()) return
+    if (!currentTournament || !editTournName.trim()) return
+
+    updateTournament(currentTournament.id, {
+      name: editTournName.trim(),
+      type: editTournType,
+      date: editTournDate,
+      time: editTournTime,
+      location: editTournLocation,
+      format: editTournFormat,
+      registrationFee: editTournFee,
+      maxTeams: editTournMaxTeams,
+      prizePool: editTournPrize,
+      status: editTournStatus,
+      published: editTournPublished,
+    })
+    setIsEditTournModalOpen(false)
+  }
+
+  const handleDeleteCurrentTournament = () => {
+    if (!currentTournament) return
+    if (confirm(`Are you sure you want to delete "${currentTournament.name}"? This will remove all associated matches.`)) {
+      const idToDelete = currentTournament.id
+      const remaining = tournaments.filter((t) => t.id !== idToDelete)
+      deleteTournament(idToDelete)
+      if (remaining.length > 0) {
+        setSelectedTournamentId(remaining[0].id)
+      }
+    }
+  }
+
+  const handleOpenAddPairModal = () => {
+    setPairFormError('')
+    setPairName('')
+    setPlayer1('')
+    setPlayer2('')
+    setExtraPlayersText('')
+    setIsAddPairModalOpen(true)
+  }
+
+  const handleAddPair = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setPairFormError('')
+
+    const p1 = player1.trim()
+    const p2 = player2.trim()
+
+    if (!p1 || !p2) {
+      setPairFormError('Both Player 1 and Player 2 are required.')
+      return
+    }
+
+    if (p1.toLowerCase() === p2.toLowerCase()) {
+      setPairFormError('Player 1 and Player 2 cannot be the same person.')
+      return
+    }
+
+    // Check if player is already registered in this tournament
+    const existingPairs = currentTournament?.pairs || []
+    const p1Exists = existingPairs.find(
+      (pair) =>
+        pair.player1.toLowerCase() === p1.toLowerCase() ||
+        pair.player2.toLowerCase() === p1.toLowerCase() ||
+        (pair.extraPlayers || []).some((ep) => ep.toLowerCase() === p1.toLowerCase())
+    )
+    if (p1Exists) {
+      setPairFormError(`"${p1}" is already registered in this tournament under ${getPairDisplayName(p1Exists)}.`)
+      return
+    }
+
+    const p2Exists = existingPairs.find(
+      (pair) =>
+        pair.player1.toLowerCase() === p2.toLowerCase() ||
+        pair.player2.toLowerCase() === p2.toLowerCase() ||
+        (pair.extraPlayers || []).some((ep) => ep.toLowerCase() === p2.toLowerCase())
+    )
+    if (p2Exists) {
+      setPairFormError(`"${p2}" is already registered in this tournament under ${getPairDisplayName(p2Exists)}.`)
+      return
+    }
 
     const extras = extraPlayersText
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean)
 
-    addPairToTournament(currentTournament.id, player1, player2, pairName, extras)
-    setPairName('')
-    setPlayer1('')
-    setPlayer2('')
-    setExtraPlayersText('')
-    setIsAddPairModalOpen(false)
+    setIsSavingPair(true)
+    try {
+      addPairToTournament(currentTournament.id, p1, p2, pairName.trim() || undefined, extras)
+      setPairName('')
+      setPlayer1('')
+      setPlayer2('')
+      setExtraPlayersText('')
+      setPairFormError('')
+      setIsAddPairModalOpen(false)
+    } catch (err: any) {
+      setPairFormError(err?.message || 'Failed to add pair.')
+    } finally {
+      setIsSavingPair(false)
+    }
   }
 
   const handleOpenEditPair = (pair: TournamentPair) => {
@@ -233,6 +392,20 @@ export default function AdminTournamentsPage() {
                 }`}>
                   {isTeamEvent ? 'Team Event (Club)' : 'Pairing (Doubles)'}
                 </span>
+                <button
+                  onClick={handleOpenEditTournament}
+                  className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[#1E5336] bg-[#1E5336]/10 hover:bg-[#1E5336]/20 transition rounded flex items-center gap-1"
+                  title="Edit Tournament Details"
+                >
+                  <Edit size={12} /> Edit
+                </button>
+                <button
+                  onClick={handleDeleteCurrentTournament}
+                  className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-red-700 bg-red-100 hover:bg-red-200 transition rounded flex items-center gap-1"
+                  title="Delete Tournament"
+                >
+                  <Trash2 size={12} /> Delete
+                </button>
               </div>
             </div>
           </div>
@@ -406,7 +579,7 @@ export default function AdminTournamentsPage() {
                 </p>
               </div>
               <button
-                onClick={() => setIsAddPairModalOpen(true)}
+                onClick={handleOpenAddPairModal}
                 className="bg-[#1E5336] text-white px-4 py-2 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5"
               >
                 <UserPlus size={15} /> {isTeamEvent ? 'Add New Team Squad' : 'Add New Pair'}
@@ -540,15 +713,22 @@ export default function AdminTournamentsPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold uppercase text-[#6B756B] mb-1">Category / Level</label>
+                  <label className="block font-bold uppercase text-[#6B756B] mb-1">Category / Skill Level *</label>
                   <select
                     value={newTournType}
                     onChange={(e) => setNewTournType(e.target.value)}
-                    className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none"
+                    className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none font-semibold"
                   >
-                    <option value="Open Category">Open Category</option>
-                    <option value="Members Only">Members Only</option>
-                    <option value="Club Championship">Club Championship</option>
+                    <optgroup label="Official 9 Skill Categories">
+                      {TOURNAMENT_SKILL_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="General Categories">
+                      <option value="Open Category">Open Category</option>
+                      <option value="Members Only">Members Only</option>
+                      <option value="Club Championship">Club Championship</option>
+                    </optgroup>
                   </select>
                 </div>
 
@@ -601,7 +781,7 @@ export default function AdminTournamentsPage() {
       {/* Add Pair / Team Modal */}
       {isAddPairModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md border border-[#222222]/20 bg-[#FDFBF7] p-6 shadow-2xl">
+          <div className="w-full max-w-md border border-[#222222]/20 bg-[#FDFBF7] p-6 shadow-2xl rounded-xl">
             <div className="flex items-center justify-between border-b border-[#222222]/10 pb-3 mb-4">
               <h3 className="font-serif text-2xl text-[#1E5336]">
                 {isTeamEvent ? 'Add Club Team Squad' : 'Add Pair Registration'}
@@ -609,7 +789,32 @@ export default function AdminTournamentsPage() {
               <button onClick={() => setIsAddPairModalOpen(false)} className="font-bold text-gray-500">✕</button>
             </div>
 
+            {/* Datalist for selecting existing players from queue / stats */}
+            <datalist id="existing-players-datalist">
+              {existingPlayerNames.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+
             <form onSubmit={handleAddPair} className="space-y-4 text-xs">
+              {/* Category Connection Pill */}
+              <div className="rounded-lg border border-[#1E5336]/20 bg-emerald-50/50 p-2.5 flex items-center justify-between">
+                <div>
+                  <span className="font-bold text-[#1E5336] block">{currentTournament?.name}</span>
+                  <span className="text-[10px] text-[#6B756B]">Target Tournament Category</span>
+                </div>
+                <span className="border border-[#1E5336]/30 bg-[#1E5336]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#1E5336] rounded">
+                  {currentTournament?.type || 'Low Beginners'}
+                </span>
+              </div>
+
+              {pairFormError && (
+                <div className="rounded-lg border border-rose-300 bg-rose-50 p-2.5 text-xs text-rose-800 font-medium flex items-center gap-2">
+                  <AlertCircle size={15} className="shrink-0 text-rose-600" />
+                  <span>{pairFormError}</span>
+                </div>
+              )}
+
               <div>
                 <label className="block font-bold uppercase text-[#6B756B] mb-1">
                   Team / Pair Name <span className="font-normal text-gray-400 lowercase">(optional)</span>
@@ -619,31 +824,43 @@ export default function AdminTournamentsPage() {
                   value={pairName}
                   onChange={(e) => setPairName(e.target.value)}
                   placeholder="Optional e.g. Smash Duo (Leaves as Player 1 & Player 2 if blank)"
-                  className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none"
+                  className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none rounded"
                 />
               </div>
 
               <div>
-                <label className="block font-bold uppercase text-[#6B756B] mb-1">Player 1 Name *</label>
+                <label className="block font-bold uppercase text-[#6B756B] mb-1">
+                  Player 1 Name * <span className="font-normal text-gray-400 lowercase">(type or select from list)</span>
+                </label>
                 <input
                   type="text"
                   required
+                  list="existing-players-datalist"
                   value={player1}
-                  onChange={(e) => setPlayer1(e.target.value)}
+                  onChange={(e) => {
+                    setPlayer1(e.target.value)
+                    setPairFormError('')
+                  }}
                   placeholder="e.g. Maria Santos"
-                  className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none"
+                  className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none rounded"
                 />
               </div>
 
               <div>
-                <label className="block font-bold uppercase text-[#6B756B] mb-1">Player 2 Name *</label>
+                <label className="block font-bold uppercase text-[#6B756B] mb-1">
+                  Player 2 Name * <span className="font-normal text-gray-400 lowercase">(type or select from list)</span>
+                </label>
                 <input
                   type="text"
                   required
+                  list="existing-players-datalist"
                   value={player2}
-                  onChange={(e) => setPlayer2(e.target.value)}
+                  onChange={(e) => {
+                    setPlayer2(e.target.value)
+                    setPairFormError('')
+                  }}
                   placeholder="e.g. Juan Rivera"
-                  className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none"
+                  className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none rounded"
                 />
               </div>
 
@@ -657,7 +874,7 @@ export default function AdminTournamentsPage() {
                     value={extraPlayersText}
                     onChange={(e) => setExtraPlayersText(e.target.value)}
                     placeholder="e.g. Pedro Cruz, Ana Lopez, Mike Tan"
-                    className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none"
+                    className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none rounded"
                   />
                 </div>
               )}
@@ -666,15 +883,23 @@ export default function AdminTournamentsPage() {
                 <button
                   type="button"
                   onClick={() => setIsAddPairModalOpen(false)}
-                  className="border border-[#222222]/20 px-4 py-2 font-bold uppercase text-[#6B756B]"
+                  className="border border-[#222222]/20 px-4 py-2 font-bold uppercase text-[#6B756B] rounded"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="bg-[#1E5336] text-white px-5 py-2 font-bold uppercase tracking-wider hover:bg-[#153b26]"
+                  disabled={isSavingPair || !player1.trim() || !player2.trim()}
+                  className="bg-[#1E5336] text-white px-5 py-2 font-bold uppercase tracking-wider hover:bg-[#153b26] disabled:opacity-50 disabled:cursor-not-allowed rounded flex items-center gap-1.5"
                 >
-                  Save Entry
+                  {isSavingPair ? (
+                    <>
+                      <span className="h-3 w-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      Saving Entry...
+                    </>
+                  ) : (
+                    'Save Entry'
+                  )}
                 </button>
               </div>
             </form>
@@ -1023,6 +1248,165 @@ export default function AdminTournamentsPage() {
                   className="bg-[#1E5336] text-white px-5 py-2 font-bold uppercase tracking-wider hover:bg-[#153b26]"
                 >
                   Update Schedule
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Tournament Modal */}
+      {isEditTournModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg border border-[#222222]/20 bg-[#FDFBF7] p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-[#222222]/10 pb-3 mb-4">
+              <h3 className="font-serif text-2xl text-[#1E5336]">Edit Tournament Details</h3>
+              <button onClick={() => setIsEditTournModalOpen(false)} className="font-bold text-gray-500">✕</button>
+            </div>
+
+            <form onSubmit={handleSaveTournamentEdit} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-bold uppercase text-[#6B756B] mb-1">Tournament Name</label>
+                <input
+                  type="text"
+                  value={editTournName}
+                  onChange={(e) => setEditTournName(e.target.value)}
+                  className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none font-bold"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold uppercase text-[#6B756B] mb-1">Category / Skill Level</label>
+                <select
+                  value={editTournType}
+                  onChange={(e) => setEditTournType(e.target.value)}
+                  className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none font-semibold"
+                >
+                  <optgroup label="Official 9 Skill Categories">
+                    {TOURNAMENT_SKILL_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="General Categories">
+                    <option value="Open Category">Open Category</option>
+                    <option value="Members Only">Members Only</option>
+                    <option value="Club Championship">Club Championship</option>
+                  </optgroup>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold uppercase text-[#6B756B] mb-1">Date</label>
+                  <input
+                    type="date"
+                    value={editTournDate}
+                    onChange={(e) => setEditTournDate(e.target.value)}
+                    className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold uppercase text-[#6B756B] mb-1">Time</label>
+                  <input
+                    type="text"
+                    value={editTournTime}
+                    onChange={(e) => setEditTournTime(e.target.value)}
+                    className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none"
+                    placeholder="8:00 AM"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold uppercase text-[#6B756B] mb-1">Format</label>
+                  <select
+                    value={editTournFormat}
+                    onChange={(e) => setEditTournFormat(e.target.value as TournamentFormat)}
+                    className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none font-semibold"
+                  >
+                    <option value="pairing">Pairing (Doubles)</option>
+                    <option value="team-event">Team Event (Club)</option>
+                    <option value="single-elimination">Single Elimination</option>
+                    <option value="round-robin">Round Robin</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold uppercase text-[#6B756B] mb-1">Status</label>
+                  <select
+                    value={editTournStatus}
+                    onChange={(e) => setEditTournStatus(e.target.value as any)}
+                    className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none font-semibold"
+                  >
+                    <option value="upcoming">Upcoming</option>
+                    <option value="registration-open">Registration Open</option>
+                    <option value="in-progress">In Progress</option>
+                    <option value="completed">Completed</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold uppercase text-[#6B756B] mb-1">Entry Fee (₱)</label>
+                  <input
+                    type="number"
+                    value={editTournFee}
+                    onChange={(e) => setEditTournFee(Number(e.target.value))}
+                    className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold uppercase text-[#6B756B] mb-1">Prize Pool</label>
+                  <input
+                    type="text"
+                    value={editTournPrize}
+                    onChange={(e) => setEditTournPrize(e.target.value)}
+                    className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none"
+                    placeholder="₱10,000 + Medals"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold uppercase text-[#6B756B] mb-1">Location</label>
+                <input
+                  type="text"
+                  value={editTournLocation}
+                  onChange={(e) => setEditTournLocation(e.target.value)}
+                  className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 pt-2">
+                <input
+                  type="checkbox"
+                  id="editTournPub"
+                  checked={editTournPublished}
+                  onChange={(e) => setEditTournPublished(e.target.checked)}
+                  className="h-4 w-4 accent-[#1E5336]"
+                />
+                <label htmlFor="editTournPub" className="font-bold text-[#1E5336] cursor-pointer">
+                  Publish to Public Player Portal
+                </label>
+              </div>
+
+              <div className="pt-4 border-t border-[#222222]/10 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsEditTournModalOpen(false)}
+                  className="border border-[#222222]/20 px-4 py-2 font-bold uppercase text-[#6B756B]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="bg-[#1E5336] text-white px-5 py-2 font-bold uppercase tracking-wider hover:bg-[#153b26]"
+                >
+                  Save Changes
                 </button>
               </div>
             </form>

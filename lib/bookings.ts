@@ -10,6 +10,8 @@ export type BookingRecord = {
   name?: string
   contact?: string
   email?: string
+  validIdUrl?: string
+  paymentReceiptUrl?: string
   amount: number
   payment: string
   status: string

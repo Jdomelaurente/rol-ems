@@ -1,10 +1,9 @@
 'use client'
 
 import React from 'react'
-import Link from 'next/link'
 import { usePickleball } from '@/context/PickleballContext'
 import Navbar from '@/components/layout/Navbar'
-import { Dices, ArrowRight, Clock, Sparkles } from 'lucide-react'
+import { Dices, Clock, Sparkles } from 'lucide-react'
 
 export default function RoulettePairingPage() {
   const { rouletteResults } = usePickleball()
@@ -20,17 +19,6 @@ export default function RoulettePairingPage() {
           <p className="text-xs uppercase tracking-[0.18em] text-[#E1A728]">Matchmaking</p>
           <h1 className="mt-2 font-serif text-4xl text-[#1E5336] sm:text-5xl">Roulette Pairings</h1>
           <p className="mt-2 text-sm text-[#6B756B]">Unbiased tournament and open play partner allocation for all courts.</p>
-          <div className="mt-4 flex items-center gap-3">
-            <span className="border border-[#222222]/15 bg-[#FDFBF7] px-3 py-1.5 text-[10px] uppercase tracking-[0.14em] font-bold text-[#1E5336]">
-              Admin Managed
-            </span>
-            <Link
-              href="/admin/roulette"
-              className="inline-flex items-center gap-1 border-b border-[#1E5336] pb-0.5 text-[10px] uppercase tracking-[0.14em] font-bold text-[#1E5336]"
-            >
-              Admin Pair Console <ArrowRight size={12} />
-            </Link>
-          </div>
         </div>
       </section>
 
@@ -72,14 +60,8 @@ export default function RoulettePairingPage() {
               <Dices size={28} className="mx-auto text-[#E1A728] mb-3" />
               <h4 className="font-serif text-lg text-[#1E5336]">No Pairings Generated Yet</h4>
               <p className="mx-auto mt-1 max-w-md text-xs text-[#6B756B]">
-                Tournament directors will spin the roulette before bracket matches.
+                Tournament directors spin the roulette before bracket matches. Generated pairings will appear here live.
               </p>
-              <Link
-                href="/admin/roulette"
-                className="mt-5 inline-flex items-center gap-1.5 border border-[#1E5336] px-4 py-2 text-[10px] uppercase tracking-[0.14em] font-bold text-[#1E5336]"
-              >
-                Admin: Open Roulette Generator <ArrowRight size={14} />
-              </Link>
             </div>
           ) : (
             <div className="mt-4 overflow-x-auto">

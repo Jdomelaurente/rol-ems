@@ -7,7 +7,7 @@ const links = [
   { href: '#top', label: 'Home' },
   { href: '#facilities', label: 'Courts' },
   { href: '#poolhouse', label: 'About Us' },
-  { href: '#queue', label: 'Live Score' },
+  { href: '#locations', label: 'Locations' },
   { href: '#footer', label: 'Contact' },
 ]
 

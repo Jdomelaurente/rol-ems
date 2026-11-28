@@ -1,43 +1,50 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useMemo, Suspense } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { usePickleball } from '@/context/PickleballContext'
-import { BracketMatch, TournamentBracketFormat } from '@/lib/data'
-import { ArrowLeft, Award } from 'lucide-react'
+import { BracketMatch, BracketRound, TournamentBracketFormat } from '@/lib/data'
+import { ArrowLeft, Award, Trophy, Calendar, MapPin, Swords } from 'lucide-react'
 import Navbar from '@/components/layout/Navbar'
 
-export default function TournamentBracketPage() {
-  const { tournaments, bracketMatches, updateMatchScore, updateMatchTeams } = usePickleball()
-  const activeTournament = tournaments[0] || tournaments[0]
-  const isTeamEvent = activeTournament?.format === 'team-event'
+function TournamentBracketContent() {
+  const { tournaments = [], bracketMatches = [] } = usePickleball()
+  const searchParams = useSearchParams()
+  const initialTournId = searchParams.get('id')
 
+  const [selectedTournId, setSelectedTournId] = useState<string>(
+    initialTournId || tournaments[0]?.id || ''
+  )
   const [activeFormatTab, setActiveFormatTab] = useState<TournamentBracketFormat>('single-elimination')
 
-  const [editingMatch, setEditingMatch] = useState<BracketMatch | null>(null)
-  const [score1Input, setScore1Input] = useState(0)
-  const [score2Input, setScore2Input] = useState(0)
-  const [winnerInput, setWinnerInput] = useState('')
+  const activeTournament =
+    tournaments.find((t) => t.id === selectedTournId) || tournaments[0] || null
 
-  const matches = bracketMatches.filter((m) => !m.tournamentId || m.tournamentId === activeTournament?.id)
+  const matches = useMemo(() => {
+    if (!activeTournament) return []
+    return bracketMatches.filter((m) => m.tournamentId === activeTournament.id)
+  }, [bracketMatches, activeTournament])
 
-  const qfMatches = matches.filter((m) => m.round === 'QF' || m.round === 'R1')
-  const sfMatches = matches.filter((m) => m.round === 'SF')
-  const finalMatch = matches.find((m) => m.round === 'Final')
-
-  const handleOpenScoreEdit = (m: BracketMatch) => {
-    setEditingMatch(m)
-    setScore1Input(m.score1 || 0)
-    setScore2Input(m.score2 || 0)
-    setWinnerInput(m.winner || m.team1)
+  // Dynamic round identification
+  const ROUND_NAMES: Record<string, string> = {
+    R32: 'Round of 32',
+    R16: 'Round of 16',
+    QF: 'Quarterfinals',
+    SF: 'Semifinals',
+    Final: 'Championship Final',
   }
 
-  const handleSaveMatchScore = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!editingMatch) return
-    updateMatchScore(editingMatch.id, score1Input, score2Input, winnerInput)
-    setEditingMatch(null)
-  }
+  const roundsInOrder = useMemo(() => {
+    const order: BracketRound[] = ['R32', 'R16', 'QF', 'SF', 'Final']
+    const presentRounds: BracketRound[] = []
+    order.forEach((r) => {
+      if (matches.some((m) => m.round === r)) {
+        presentRounds.push(r)
+      }
+    })
+    return presentRounds
+  }, [matches])
 
   return (
     <div className="min-h-screen bg-[#F3F0EC] text-[#222222] pt-[64px] pb-16">
@@ -54,200 +61,124 @@ export default function TournamentBracketPage() {
 
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
-              <p className="text-xs uppercase tracking-[0.18em] text-[#E1A728]">Interactive Bracket Visualization & Editor</p>
-              <h1 className="mt-2 font-serif text-4xl text-[#1E5336] sm:text-5xl">{activeTournament?.name}</h1>
-              <span className="mt-2 inline-block border border-[#222222]/15 bg-[#FDFBF7] px-2.5 py-1 text-[9px] uppercase tracking-[0.12em] font-bold text-[#6B756B]">
-                {isTeamEvent ? 'Team Event (Club)' : 'Pairing Tournament'}
-              </span>
+              <p className="text-xs uppercase tracking-[0.18em] text-[#E1A728] font-bold">
+                Live Tournament Bracket
+              </p>
+              <h1 className="mt-2 font-serif text-4xl text-[#1E5336] sm:text-5xl">
+                {activeTournament?.name || 'Tournament Bracket'}
+              </h1>
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <span className="border border-[#1E5336]/30 bg-[#1E5336]/10 px-2.5 py-0.5 text-[9px] uppercase tracking-[0.12em] font-bold text-[#1E5336] rounded">
+                  Category: {activeTournament?.type || 'Low Beginners'}
+                </span>
+                <span className="border border-[#222222]/15 bg-[#FDFBF7] px-2.5 py-0.5 text-[9px] uppercase tracking-[0.12em] font-bold text-[#6B756B] rounded">
+                  {activeTournament?.format === 'team-event' ? 'Team Squad Event' : 'Pairing Tournament'}
+                </span>
+              </div>
             </div>
 
-            <div className="flex gap-0 border border-[#222222]/15 bg-[#FDFBF7] p-1">
-              {[
-                { id: 'single-elimination', label: 'Single Elim' },
-                { id: 'double-elimination', label: 'Double Elim' },
-                { id: 'round-robin', label: 'Round Robin' },
-                { id: 'group-stage', label: 'Group Stage' },
-              ].map((fmt) => (
-                <button
-                  key={fmt.id}
-                  onClick={() => setActiveFormatTab(fmt.id as any)}
-                  className={`px-3 py-1.5 text-[10px] uppercase tracking-[0.14em] font-bold transition ${
-                    activeFormatTab === fmt.id
-                      ? 'bg-[#1E5336] text-[#FDFBF7]'
-                      : 'text-[#6B756B] hover:text-[#222222]'
-                  }`}
+            {/* Tournament Selector Dropdown */}
+            {tournaments.length > 1 && (
+              <div className="shrink-0">
+                <label className="block text-[10px] uppercase tracking-wider font-bold text-[#6B756B] mb-1">
+                  Select Tournament
+                </label>
+                <select
+                  value={activeTournament?.id || ''}
+                  onChange={(e) => setSelectedTournId(e.target.value)}
+                  className="rounded-md border border-[#222222]/20 bg-white px-3 py-2 text-xs font-bold text-[#1E5336] outline-none shadow-2xs"
                 >
-                  {fmt.label}
-                </button>
-              ))}
-            </div>
+                  {tournaments.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} ({t.type || 'Open'})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
         </div>
       </section>
 
       <div className="mx-auto max-w-7xl px-6 py-8">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border border-[#222222]/10 bg-[#FDFBF7] p-4">
+        {/* Status Legend */}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border border-[#222222]/10 bg-[#FDFBF7] p-4 rounded-xl shadow-2xs">
           <div className="flex items-center gap-4 text-xs font-bold">
             <span className="flex items-center gap-1.5 text-[#1E5336]">
-              <span className="h-2.5 w-2.5 bg-[#1E5336]" /> Completed
+              <span className="h-2.5 w-2.5 rounded-full bg-[#1E5336]" /> Completed
             </span>
             <span className="flex items-center gap-1.5 text-[#E1A728]">
-              <span className="h-2.5 w-2.5 bg-[#E1A728] animate-pulse" /> Live / In Progress
+              <span className="h-2.5 w-2.5 rounded-full bg-[#E1A728] animate-pulse" /> Live / In Progress
             </span>
             <span className="flex items-center gap-1.5 text-[#6B756B]">
-              <span className="h-2.5 w-2.5 bg-[#222222]/15" /> Scheduled
+              <span className="h-2.5 w-2.5 rounded-full bg-[#222222]/20" /> Scheduled
             </span>
           </div>
-          <span className="text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">Active Format: <strong className="text-[#1E5336]">{activeFormatTab}</strong></span>
+          <span className="text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">
+            Format: <strong className="text-[#1E5336]">Single Elimination</strong>
+          </span>
         </div>
 
+        {/* Official Champion Banner */}
         {activeTournament?.championPairName && (
-          <div className="mb-8 border-2 border-[#E1A728] bg-[#FDFBF7] p-6 text-center">
-            <Award size={36} className="mx-auto text-[#E1A728] mb-1" />
-            <span className="text-[10px] uppercase tracking-[0.18em] text-[#E1A728] font-bold block">
-              2026 Official Champion
+          <div className="mb-8 rounded-xl border-2 border-[#E1A728] bg-linear-to-r from-[#FDFBF7] to-[#F7F3E9] p-6 text-center shadow-sm">
+            <Award size={40} className="mx-auto text-[#E1A728] mb-1" />
+            <span className="text-[10px] uppercase tracking-[0.18em] text-[#E1A728] font-black block">
+              Official Tournament Champion
             </span>
-            <h2 className="mt-1 font-serif text-3xl text-[#1E5336]">{activeTournament.championPairName}</h2>
+            <h2 className="mt-1 font-serif text-3xl sm:text-4xl text-[#1E5336] font-bold">
+              {activeTournament.championPairName}
+            </h2>
+            {activeTournament.championPlayers && activeTournament.championPlayers.length > 0 && (
+              <p className="mt-1 text-xs text-[#6B756B]">
+                {activeTournament.championPlayers.join(' & ')}
+              </p>
+            )}
           </div>
         )}
 
-        {(activeFormatTab === 'round-robin' || activeFormatTab === 'group-stage') ? (
-          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-6 space-y-6">
-            <h3 className="font-serif text-xl text-[#1E5336]">
-              {activeFormatTab === 'round-robin' ? 'Round Robin Points Matrix' : 'Group Stage Standings & Playoffs'}
-            </h3>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-[#222222]/10 text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">
-                  <tr>
-                    <th className="py-3 pr-3">Team / Pair</th>
-                    <th className="py-3 px-3 text-center">Played</th>
-                    <th className="py-3 px-3 text-center">Won</th>
-                    <th className="py-3 px-3 text-center">Lost</th>
-                    <th className="py-3 px-3 text-center">Diff</th>
-                    <th className="py-3 px-3">Points</th>
-                    <th className="py-3 pl-3">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#222222]/10">
-                  {[
-                    { name: 'Maria Santos & Juan Rivera', played: 3, won: 3, lost: 0, diff: '+18', pts: 9, advanced: true },
-                    { name: 'Carlo Delos Santos & Jenny Aquino', played: 3, won: 2, lost: 1, diff: '+8', pts: 6, advanced: true },
-                    { name: 'Smash Duo (Mike & Lisa)', played: 3, won: 1, lost: 2, diff: '-4', pts: 3, advanced: false },
-                  ].map((row) => (
-                    <tr key={row.name}>
-                      <td className="py-3 pr-3 font-bold text-[#222222]">{row.name}</td>
-                      <td className="py-3 px-3 text-center">{row.played}</td>
-                      <td className="py-3 px-3 text-center font-bold text-[#1E5336]">{row.won}</td>
-                      <td className="py-3 px-3 text-center font-bold text-[#E1A728]">{row.lost}</td>
-                      <td className="py-3 px-3 text-center">{row.diff}</td>
-                      <td className="py-3 px-3 font-bold text-[#1E5336]">{row.pts} PTS</td>
-                      <td className="py-3 pl-3">
-                        <span className={`border px-2 py-0.5 text-[9px] uppercase tracking-[0.12em] font-bold ${
-                          row.advanced
-                            ? 'border-[#1E5336]/20 text-[#1E5336]'
-                            : 'border-[#222222]/15 text-[#6B756B]'
-                        }`}>
-                          {row.advanced ? 'Advanced to Playoff' : 'Group Stage'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+        {/* Dynamic Rounds Bracket Grid */}
+        {matches.length === 0 ? (
+          <div className="rounded-xl border border-[#222222]/15 bg-[#FDFBF7] p-12 text-center shadow-xs">
+            <Trophy size={40} className="mx-auto text-[#E1A728] mb-3" />
+            <h3 className="font-serif text-xl text-[#1E5336]">No Bracket Matches Generated Yet</h3>
+            <p className="mt-1 text-xs text-[#6B756B] max-w-md mx-auto">
+              Tournament Administration has not generated bracket matchups for this event yet. Check back once pairings are finalized.
+            </p>
           </div>
         ) : (
-          <div className="overflow-x-auto pb-8 pt-4">
-            <div className="min-w-[950px] flex items-start justify-between gap-8 px-2">
-              <div className="flex-1 space-y-6">
-                <h3 className="text-center border border-[#222222]/15 bg-[#FDFBF7] py-2.5 text-[10px] uppercase tracking-[0.18em] font-bold text-[#1E5336]">
-                  Quarterfinals
-                </h3>
-                <div className="space-y-6">
-                  {qfMatches.map((m) => (
-                    <InteractiveMatchCard key={m.id} match={m} onEdit={handleOpenScoreEdit} />
-                  ))}
-                </div>
-              </div>
+          <div className="overflow-x-auto pb-8 pt-2">
+            <div
+              className="flex items-start gap-6 px-1"
+              style={{ minWidth: `${roundsInOrder.length * 280}px` }}
+            >
+              {roundsInOrder.map((roundKey, rIdx) => {
+                const roundMatches = matches
+                  .filter((m) => m.round === roundKey)
+                  .sort((a, b) => a.matchNumber - b.matchNumber)
+                const isFinalRound = roundKey === 'Final'
+                const roundTitle = ROUND_NAMES[roundKey] || roundKey
 
-              <div className="flex-1 space-y-6">
-                <h3 className="text-center border border-[#222222]/15 bg-[#FDFBF7] py-2.5 text-[10px] uppercase tracking-[0.18em] font-bold text-[#1E5336]">
-                  Semifinals
-                </h3>
-                <div className="space-y-16 py-8">
-                  {sfMatches.map((m) => (
-                    <InteractiveMatchCard key={m.id} match={m} onEdit={handleOpenScoreEdit} />
-                  ))}
-                </div>
-              </div>
+                return (
+                  <div key={roundKey} className="flex-1 min-w-[260px] space-y-4">
+                    <div
+                      className={`text-center py-2.5 px-3 rounded-lg border text-[10px] uppercase tracking-[0.18em] font-black ${
+                        isFinalRound
+                          ? 'border-[#E1A728] bg-[#1E5336] text-[#E1A728] shadow-xs'
+                          : 'border-[#222222]/15 bg-[#FDFBF7] text-[#1E5336]'
+                      }`}
+                    >
+                      {roundTitle} ({roundMatches.length})
+                    </div>
 
-              <div className="flex-1 space-y-6">
-                <h3 className="text-center bg-[#1E5336] py-2.5 text-[10px] uppercase tracking-[0.18em] font-bold text-[#E1A728]">
-                  Finals
-                </h3>
-                <div className="py-16 space-y-8">
-                  {finalMatch && <InteractiveMatchCard match={finalMatch} isFinal onEdit={handleOpenScoreEdit} />}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {editingMatch && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-            <div className="w-full max-w-md border border-[#222222]/10 bg-[#FDFBF7] p-6">
-              <div className="flex items-center justify-between border-b border-[#222222]/10 pb-3">
-                <h3 className="font-serif text-xl text-[#1E5336]">Update Bracket Score</h3>
-                <button onClick={() => setEditingMatch(null)} className="text-[#6B756B] hover:text-black">✕</button>
-              </div>
-
-              <form onSubmit={handleSaveMatchScore} className="mt-4 space-y-4 text-xs">
-                <div className="border border-[#222222]/10 bg-[#F3F0EC] p-3 font-bold text-[#222222]">
-                  {editingMatch.team1} <span className="mx-1 text-[#E1A728]">VS</span> {editingMatch.team2}
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[10px] uppercase tracking-[0.14em] text-[#6B756B] font-bold">{editingMatch.team1} Score</label>
-                    <input
-                      type="number"
-                      value={score1Input}
-                      onChange={(e) => setScore1Input(parseInt(e.target.value) || 0)}
-                      className="mt-2 w-full border border-[#222222]/20 bg-transparent p-2.5 text-base font-bold focus:border-[#1E5336] outline-none"
-                    />
+                    <div className="space-y-4">
+                      {roundMatches.map((m) => (
+                        <MatchCard key={m.id} match={m} isFinal={isFinalRound} />
+                      ))}
+                    </div>
                   </div>
-                  <div>
-                    <label className="block text-[10px] uppercase tracking-[0.14em] text-[#6B756B] font-bold">{editingMatch.team2} Score</label>
-                    <input
-                      type="number"
-                      value={score2Input}
-                      onChange={(e) => setScore2Input(parseInt(e.target.value) || 0)}
-                      className="mt-2 w-full border border-[#222222]/20 bg-transparent p-2.5 text-base font-bold focus:border-[#1E5336] outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[10px] uppercase tracking-[0.14em] text-[#6B756B] font-bold">Declare Winner</label>
-                  <select
-                    value={winnerInput}
-                    onChange={(e) => setWinnerInput(e.target.value)}
-                    className="mt-2 w-full border border-[#222222]/20 bg-transparent p-2.5 font-bold focus:border-[#1E5336] outline-none"
-                  >
-                    <option value={editingMatch.team1}>{editingMatch.team1}</option>
-                    <option value={editingMatch.team2}>{editingMatch.team2}</option>
-                  </select>
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full bg-[#1E5336] py-3 text-[10px] uppercase tracking-[0.16em] font-bold text-[#FDFBF7] hover:bg-[#153d27]"
-                >
-                  Save Bracket Score
-                </button>
-              </form>
+                )
+              })}
             </div>
           </div>
         )}
@@ -256,40 +187,82 @@ export default function TournamentBracketPage() {
   )
 }
 
-function InteractiveMatchCard({ match, isFinal, onEdit }: { match: BracketMatch; isFinal?: boolean; onEdit: (m: BracketMatch) => void }) {
+function MatchCard({ match, isFinal }: { match: BracketMatch; isFinal?: boolean }) {
   const isCompleted = match.status === 'completed'
   const isInProgress = match.status === 'in-progress'
+  const isBye1 = match.team1 === 'BYE'
+  const isBye2 = match.team2 === 'BYE'
 
   return (
     <div
-      onClick={() => onEdit(match)}
-      className={`group cursor-pointer border bg-[#FDFBF7] p-4 transition hover:border-[#1E5336] ${
-        isFinal ? 'border-2 border-[#E1A728]' : 'border-[#222222]/15'
+      className={`rounded-xl border bg-[#FDFBF7] p-4 transition shadow-xs ${
+        isFinal
+          ? 'border-2 border-[#E1A728] ring-2 ring-[#E1A728]/10'
+          : 'border-[#222222]/15 hover:border-[#1E5336]/60'
       }`}
     >
       <div className="flex items-center justify-between text-[10px] text-[#6B756B] border-b border-[#222222]/10 pb-2 mb-2">
-        <span>{match.court || 'Court 1'} · {match.time || 'TBD'}</span>
-        <span className={`px-2 py-0.5 text-[9px] uppercase tracking-[0.12em] font-bold ${
-          isCompleted ? 'border border-[#1E5336]/20 text-[#1E5336]' : isInProgress ? 'border border-[#E1A728]/40 text-[#E1A728] animate-pulse' : 'border border-[#222222]/15 text-[#6B756B]'
-        }`}>
+        <span className="font-semibold">{match.court || 'Court 1'} · {match.time || 'TBD'}</span>
+        <span
+          className={`px-2 py-0.5 text-[9px] uppercase tracking-[0.12em] font-bold rounded ${
+            isCompleted
+              ? 'border border-[#1E5336]/20 bg-emerald-50 text-[#1E5336]'
+              : isInProgress
+              ? 'border border-[#E1A728]/40 bg-amber-50 text-[#E1A728] animate-pulse'
+              : 'border border-[#222222]/15 bg-stone-50 text-[#6B756B]'
+          }`}
+        >
           {match.status}
         </span>
       </div>
 
-      <div className="space-y-2 text-xs">
-        <div className={`flex items-center justify-between p-2 ${
-          match.winner === match.team1 ? 'bg-[#1E5336]/5 font-bold text-[#1E5336]' : 'text-[#6B756B]'
-        }`}>
-          <span className="truncate">{match.team1}</span>
-          <span className="font-serif font-extrabold text-sm text-[#222222]">{match.score1 ?? '—'}</span>
+      <div className="space-y-1.5 text-xs">
+        {/* Team 1 */}
+        <div
+          className={`flex items-center justify-between p-2 rounded ${
+            match.winner === match.team1 && !isBye1
+              ? 'bg-[#1E5336]/10 font-bold text-[#1E5336]'
+              : isBye1
+              ? 'text-gray-400 italic'
+              : 'text-[#222222]'
+          }`}
+        >
+          <span className="truncate max-w-[170px]">{match.team1}</span>
+          <span className="font-serif font-extrabold text-sm text-[#222222]">
+            {match.score1 !== undefined ? match.score1 : '—'}
+          </span>
         </div>
-        <div className={`flex items-center justify-between p-2 ${
-          match.winner === match.team2 ? 'bg-[#1E5336]/5 font-bold text-[#1E5336]' : 'text-[#6B756B]'
-        }`}>
-          <span className="truncate">{match.team2}</span>
-          <span className="font-serif font-extrabold text-sm text-[#222222]">{match.score2 ?? '—'}</span>
+
+        {/* Team 2 */}
+        <div
+          className={`flex items-center justify-between p-2 rounded ${
+            match.winner === match.team2 && !isBye2
+              ? 'bg-[#1E5336]/10 font-bold text-[#1E5336]'
+              : isBye2
+              ? 'text-gray-400 italic'
+              : 'text-[#222222]'
+          }`}
+        >
+          <span className="truncate max-w-[170px]">{match.team2}</span>
+          <span className="font-serif font-extrabold text-sm text-[#222222]">
+            {match.score2 !== undefined ? match.score2 : '—'}
+          </span>
         </div>
       </div>
     </div>
+  )
+}
+
+export default function TournamentBracketPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#F3F0EC] pt-[64px] pb-16 flex items-center justify-center text-xs text-[#6B756B]">
+          Loading Tournament Bracket...
+        </div>
+      }
+    >
+      <TournamentBracketContent />
+    </Suspense>
   )
 }

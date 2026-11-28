@@ -167,6 +167,7 @@ export type OpenPlaySession = {
   isRegistrationOpen: boolean
   isQueueOpen: boolean
   status: 'open' | 'full' | 'in-progress' | 'ended' | 'cancelled'
+  playerIds?: Record<string, { validIdUrl?: string; paymentMethod?: string; registeredAt?: string }>
 }
 
 // ─── Paddle Rental Types ──────────────────────────────────────────────────────
@@ -212,6 +213,12 @@ export type PaddleRental = {
   time: string
   duration: string
   totalPrice: number
+  totalFee?: number
+  customerName?: string
+  quantity?: number
+  courtAssigned?: string
+  returnDue?: string
+  returnedAt?: string
   paymentMethod: PaymentMethod
   paymentStatus: 'paid' | 'pending'
   status: 'Active' | 'Reserved' | 'Returned' | 'Cancelled'
@@ -229,6 +236,20 @@ export type TournamentStatus =
 export type TournamentFormat = 'pairing' | 'team-event'
 
 export type TournamentBracketFormat = 'single-elimination' | 'double-elimination' | 'round-robin' | 'group-stage'
+
+export const TOURNAMENT_SKILL_CATEGORIES = [
+  'Low Beginners',
+  'Beginners',
+  'High Beginners',
+  'Low Novice',
+  'Novice',
+  'High Novice',
+  'Low Intermediate',
+  'Intermediate',
+  'High Intermediate',
+] as const
+
+export type TournamentSkillCategory = typeof TOURNAMENT_SKILL_CATEGORIES[number]
 
 export type TournamentPair = {
   id: string
@@ -258,6 +279,7 @@ export type Tournament = {
   description: string
   bannerColor: string
   published: boolean
+  prizePool?: string
   pairs?: TournamentPair[]
   championPairId?: string
   championPairName?: string
@@ -286,7 +308,7 @@ export type RegisteredTeam = {
 
 // ─── Bracket Types ────────────────────────────────────────────────────────────
 
-export type BracketRound = 'R1' | 'QF' | 'SF' | 'Final'
+export type BracketRound = 'R1' | 'R32' | 'R16' | 'QF' | 'SF' | 'Final'
 
 export type BracketMatch = {
   id: string
@@ -306,6 +328,7 @@ export type BracketMatch = {
   time?: string
   status: 'scheduled' | 'in-progress' | 'completed' | 'pending' | 'eliminated'
   nextMatchId?: string
+  nextMatchSlot?: 1 | 2
 }
 
 // ─── Reservation Types ────────────────────────────────────────────────────────
@@ -325,6 +348,11 @@ export type Reservation = {
   total: number
   paddleRentalId?: string
   paddleRentalName?: string
+  paddleCount?: number
+  customerPhone?: string
+  customerEmail?: string
+  validIdUrl?: string
+  paymentReceiptUrl?: string
 }
 
 // ─── Initial Courts Data ──────────────────────────────────────────────────────
@@ -790,6 +818,7 @@ export type Coach = {
   availableDays: string[]
   timeSlots: string[]
   packages: TrainingPackage[]
+  location?: string
 }
 
 export type CoachingBooking = {
@@ -943,10 +972,72 @@ export type AIQueuePlayer = {
   sitOutCount: number
   fixedPartner?: string
   photo?: string
+  validIdUrl?: string
   paymentMethod?: 'Pay at Counter' | 'GCash' | 'Maya'
   pairNumber?: number
   partnerName?: string
   status: 'waiting' | 'in-match' | 'playing' | 'completed' | 'resting'
+}
+
+export type QueuePair = {
+  id: string
+  pairNumber: number
+  player1: string
+  player2: string
+  status: 'active' | 'waiting' | 'on-court' | 'resting'
+  court?: string
+  createdAt?: string
+}
+
+export type QueueMatchup = {
+  id: string
+  matchNumber: number
+  court: string
+  date: string
+  time: string
+  status: 'waiting' | 'ready' | 'ongoing' | 'completed' | 'cancelled'
+  pairA: {
+    pairNumber: number
+    player1: string
+    player2: string
+  }
+  pairB: {
+    pairNumber: number
+    player1: string
+    player2: string
+  }
+  team1Score: number
+  team2Score: number
+  winnerName?: string
+  completedAt?: string
+}
+
+export type OpponentHistoryRecord = {
+  id: string
+  matchNumber: number
+  court: string
+  date: string
+  time: string
+  pairANumber: number
+  pairBNumber: number
+  teamAPlayers: string[]
+  teamBPlayers: string[]
+  scoreA: number
+  scoreB: number
+  winner: string
+  completedAt: string
+}
+
+export type LeaderboardPlayer = {
+  rank: number
+  id: string
+  name: string
+  matches: number
+  wins: number
+  losses: number
+  points: number
+  winRate: number
+  rating?: number
 }
 
 export type MiniMatch = {
@@ -1129,6 +1220,7 @@ export type PlayerStat = {
   streak: number
   rating: number
   rank: number
+  points?: number
   recentMatches: { opponent: string; score: string; result: 'W' | 'L' }[]
 }
 

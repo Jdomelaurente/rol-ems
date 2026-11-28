@@ -6,10 +6,20 @@ import { sendReceiptEmail } from '@/lib/email'
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
-    const { facility, itemName, date, time, nights, hours, guests, name, contact, email, amount, payment, reference } = body
+    const { facility, itemName, date, time, nights, hours, guests, name, contact, email, validIdUrl, paymentReceiptUrl, amount, payment, reference } = body
 
     if (!facility || !itemName || !date || !time) {
       return NextResponse.json({ error: 'Missing required booking fields' }, { status: 400 })
+    }
+
+    // Mandatory Payment Receipt image upload requirement for Pickleball court bookings
+    const receipt = paymentReceiptUrl || validIdUrl
+    const isPickleball = facility.startsWith('pickleball') || itemName.toLowerCase().includes('court')
+    if (isPickleball && (!receipt || typeof receipt !== 'string' || !receipt.trim())) {
+      return NextResponse.json(
+        { error: 'A mandatory payment receipt image upload is required to complete court booking.' },
+        { status: 400 }
+      )
     }
 
     const requested = { date, nights: nights ?? null }
@@ -50,6 +60,8 @@ export async function POST(req: NextRequest) {
           name: name || null,
           contact: contact || null,
           email: email || null,
+          validIdUrl: validIdUrl || null,
+          paymentReceiptUrl: receipt || null,
           amount: amount || 0,
           payment: payment || 'cash',
           status: isCash ? 'confirmed' : 'pending',
@@ -70,6 +82,8 @@ export async function POST(req: NextRequest) {
         name: name || null,
         contact: contact || null,
         email: email || null,
+        validIdUrl: validIdUrl || null,
+        paymentReceiptUrl: receipt || null,
         amount: amount || 0,
         payment: payment || 'cash',
         status: isCash ? 'confirmed' : 'pending',

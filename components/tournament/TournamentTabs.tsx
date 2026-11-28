@@ -33,7 +33,7 @@ export default function TournamentTabs({ currentTab }: TournamentTabsProps) {
     },
     {
       id: 'pairs' as const,
-      label: 'Pairs Management',
+      label: 'Active Pairs',
       href: '/pickleball/tournament/pairs',
       altHrefs: ['/pickleball/tournaments/pairs'],
       icon: Users2,
@@ -51,7 +51,7 @@ export default function TournamentTabs({ currentTab }: TournamentTabsProps) {
     },
     {
       id: 'tournaments' as const,
-      label: 'Tournament Management',
+      label: 'Tournaments & Brackets',
       href: '/pickleball/tournaments',
       altHrefs: ['/pickleball/tournament'],
       icon: Trophy,

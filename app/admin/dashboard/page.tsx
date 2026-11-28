@@ -5,11 +5,15 @@ import { usePickleball } from '@/context/PickleballContext'
 import DashboardCharts from '@/components/admin/DashboardCharts'
 
 export default function AdminDashboardPage() {
-  const { reservations, paddles, paddleRentals } = usePickleball()
+  const { reservations, paddles, paddleRentals, coaches, coachingBookings } = usePickleball()
 
   const pendingPayments = reservations.filter((r) => r.paymentStatus === 'pending').length
-  const totalRevenue = reservations.filter((r) => r.paymentStatus === 'paid').reduce((sum, r) => sum + r.total, 0)
+  const paddleRevenue = paddleRentals.filter((r) => r.status === 'Active' || r.status === 'Returned').reduce((sum, r) => sum + (r.totalPrice ?? r.totalFee ?? 0), 0)
+  const coachingRevenue = (coachingBookings || []).filter((b) => b.status === 'confirmed' || b.status === 'completed').reduce((sum, b) => sum + (b.totalPrice || 0), 0)
+  const totalRevenue = reservations.filter((r) => r.paymentStatus === 'paid').reduce((sum, r) => sum + r.total, 0) + paddleRevenue + coachingRevenue
   const activeRentalsCount = paddleRentals.filter((r) => r.status === 'Active' || r.status === 'Reserved').length
+  const activeCoachesCount = (coaches || []).length
+  const confirmedLessonsCount = (coachingBookings || []).filter((b) => b.status === 'confirmed').length
 
   return (
     <div className="min-h-screen bg-[#F3F0EC] text-[#222222] pb-16">
@@ -55,6 +59,85 @@ export default function AdminDashboardPage() {
               <span>1 Available</span> · <span>1 Reserved</span> · <span>1 Open Play</span>
             </div>
           </div>
+        </div>
+
+        {/* Quick Management Shortcuts */}
+        <div className="mb-8 flex flex-wrap items-center gap-2 border border-[#222222]/10 bg-[#FDFBF7] p-4 shadow-sm">
+          <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#6B756B] mr-2">
+            Pickleball Suite:
+          </span>
+          <Link
+            href="/admin/courts"
+            className="border border-[#1E5336]/30 bg-white px-3 py-1.5 text-xs font-bold text-[#1E5336] hover:bg-[#1E5336] hover:text-white transition"
+          >
+            Court Schedule (1, 2, 3)
+          </Link>
+          <Link
+            href="/admin/reservations"
+            className="border border-[#1E5336]/30 bg-white px-3 py-1.5 text-xs font-bold text-[#1E5336] hover:bg-[#1E5336] hover:text-white transition"
+          >
+            Bookings & Reservations
+          </Link>
+          <Link
+            href="/admin/open-play"
+            className="border border-[#1E5336]/30 bg-white px-3 py-1.5 text-xs font-bold text-[#1E5336] hover:bg-[#1E5336] hover:text-white transition"
+          >
+            Open Play (Courts)
+          </Link>
+          <Link
+            href="/admin/queue"
+            className="border border-[#1E5336] bg-[#1E5336] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#153b26] transition shadow-2xs"
+          >
+            Pickleball Queue (Pairs & Matches)
+          </Link>
+          <Link
+            href="/admin/matches"
+            className="border border-[#1E5336]/30 bg-white px-3 py-1.5 text-xs font-bold text-[#1E5336] hover:bg-[#1E5336] hover:text-white transition"
+          >
+            Match & Scoring
+          </Link>
+          <Link
+            href="/admin/roulette"
+            className="border border-[#1E5336]/30 bg-white px-3 py-1.5 text-xs font-bold text-[#1E5336] hover:bg-[#1E5336] hover:text-white transition"
+          >
+            Roulette Pairing
+          </Link>
+          <Link
+            href="/admin/paddles"
+            className="border border-[#1E5336]/30 bg-white px-3 py-1.5 text-xs font-bold text-[#1E5336] hover:bg-[#1E5336] hover:text-white transition"
+          >
+            Paddle Rentals
+          </Link>
+          <Link
+            href="/admin/tournaments"
+            className="border border-[#1E5336]/30 bg-white px-3 py-1.5 text-xs font-bold text-[#1E5336] hover:bg-[#1E5336] hover:text-white transition"
+          >
+            Tournaments & Brackets
+          </Link>
+          <Link
+            href="/admin/coaching"
+            className="border border-[#1E5336]/30 bg-white px-3 py-1.5 text-xs font-bold text-[#1E5336] hover:bg-[#1E5336] hover:text-white transition"
+          >
+            Coaching & Lessons
+          </Link>
+          <Link
+            href="/admin/players"
+            className="border border-[#1E5336]/30 bg-white px-3 py-1.5 text-xs font-bold text-[#1E5336] hover:bg-[#1E5336] hover:text-white transition"
+          >
+            Player Directory
+          </Link>
+          <Link
+            href="/admin/reports"
+            className="border border-[#1E5336]/30 bg-white px-3 py-1.5 text-xs font-bold text-[#1E5336] hover:bg-[#1E5336] hover:text-white transition"
+          >
+            Financial Reports
+          </Link>
+          <Link
+            href="/admin/users"
+            className="border border-[#E1A728]/50 bg-[#E1A728]/10 px-3 py-1.5 text-xs font-bold text-[#1E5336] hover:bg-[#E1A728]/30 transition"
+          >
+            Staff & Roles
+          </Link>
         </div>
 
         {/* Charts */}

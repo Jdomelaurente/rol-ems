@@ -1,10 +1,11 @@
 'use client'
 
 import React, { useState } from 'react'
+import Link from 'next/link'
 import { usePickleball } from '@/context/PickleballContext'
 import { ShopCategory, ShopItem } from '@/lib/data'
 import Navbar from '@/components/layout/Navbar'
-import { Search } from 'lucide-react'
+import { Search, Disc } from 'lucide-react'
 
 export default function ShopPage() {
   const { shopItems, buyShopItem } = usePickleball()
@@ -90,6 +91,26 @@ export default function ShopPage() {
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Quick Link to Dedicated Paddle Rental Center */}
+        <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-[#1E5336]/20 bg-[#FDFBF7] p-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="rounded bg-[#1E5336]/10 p-2 text-[#1E5336]">
+              <Disc size={20} />
+            </div>
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#1E5336]">Looking for On-Court Paddle Rentals?</p>
+              <p className="text-[11px] text-[#6B756B]">Reserve tournament & demo paddles with live court stock and real-time availability tracking.</p>
+            </div>
+          </div>
+          <Link
+            href="/pickleball/paddles"
+            className="inline-flex items-center justify-center gap-1.5 border border-[#1E5336] bg-[#1E5336] px-4 py-2 text-[10px] font-bold uppercase tracking-wider text-white hover:bg-[#153b26] transition shrink-0"
+          >
+            <span>Open Paddle Rental Center</span>
+            <span>→</span>
+          </Link>
         </div>
 
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">

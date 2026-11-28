@@ -14,8 +14,10 @@ export async function GET() {
 
     const catalog = sanitizeCatalog(row.data as Partial<CottageCatalog>)
     return NextResponse.json(catalog)
-  } catch (error) {
-    console.error('Database query failed in GET /api/cottage/state, returning fallback:', error)
+  } catch (error: any) {
+    if (error?.code !== 'ECONNREFUSED') {
+      console.error('Database query failed in GET /api/cottage/state, returning fallback:', error?.message || error)
+    }
     return NextResponse.json(defaultCatalog)
   }
 }
@@ -35,8 +37,10 @@ export async function PUT(request: Request) {
     })
 
     return NextResponse.json(row.data)
-  } catch (error) {
-    console.error('Database query failed in PUT /api/cottage/state, returning fallback:', error)
+  } catch (error: any) {
+    if (error?.code !== 'ECONNREFUSED') {
+      console.error('Database query failed in PUT /api/cottage/state, returning fallback:', error?.message || error)
+    }
     return NextResponse.json(catalog)
   }
 }

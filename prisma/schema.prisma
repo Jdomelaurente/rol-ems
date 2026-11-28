@@ -20,6 +20,8 @@ model Booking {
   name      String?
   contact   String?
   email     String?
+  validIdUrl String?
+  paymentReceiptUrl String?
   amount    Float
   payment   String
   status    String   @default("pending")
@@ -33,6 +35,8 @@ model AdminUser {
   id           Int            @id @default(autoincrement())
   username     String         @unique
   passwordHash String
+  role         String         @default("super_admin")
+  name         String?
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
   sessions     AdminSession[]
@@ -52,4 +56,223 @@ model PickleballState {
   key       String   @id
   data      Json
   updatedAt DateTime @updatedAt
+}
+
+model PickleballPlayer {
+  id         String   @id @default(cuid())
+  name       String
+  email      String?
+  phone      String?
+  skillLevel String?  @default("Intermediate")
+  rating     Float?   @default(3.5)
+  wins       Int      @default(0)
+  losses     Int      @default(0)
+  points     Int      @default(0)
+  avatarUrl  String?
+  validIdUrl String?
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([name])
+}
+
+model PickleballCourt {
+  id          String   @id
+  name        String
+  courtNumber Int
+  surface     String   @default("Hardcourt")
+  hasLights   Boolean  @default(true)
+  status      String   @default("available")
+  hourlyRate  Float    @default(300)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model PickleballReservation {
+  id               String   @id @default(cuid())
+  bookingReference String?  @unique
+  court            String
+  customerName     String
+  customerPhone    String?
+  customerEmail    String?
+  validIdUrl       String?
+  paymentReceiptUrl String?
+  date             String
+  time             String
+  duration         Int      @default(1)
+  players          Int      @default(2)
+  paddleRentalId   String?
+  paddleRentalName String?
+  paddleCount      Int?
+  paymentMethod    String   @default("Pay at Venue")
+  paymentStatus    String   @default("pending")
+  bookingStatus    String   @default("confirmed")
+  total            Float    @default(0)
+  notes            String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([court, date])
+  @@index([bookingReference])
+  @@index([customerName])
+}
+
+model PickleballOpenPlaySession {
+  id                 String   @id @default(cuid())
+  court              String
+  date               String
+  dayOfWeek          String?
+  startTime          String
+  endTime            String
+  maxPlayers         Int      @default(16)
+  registeredCount    Int      @default(0)
+  queueCount         Int      @default(0)
+  status             String   @default("upcoming")
+  isRegistrationOpen Boolean  @default(true)
+  isQueueOpen        Boolean  @default(true)
+  price              Float    @default(150)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([court, date])
+}
+
+model PickleballPaddle {
+  id                String   @id @default(cuid())
+  name              String
+  brand             String
+  model             String?
+  type              String   @default("Control")
+  price             Float    @default(150)
+  condition         String   @default("Excellent")
+  availability      String   @default("Available")
+  totalQuantity     Int      @default(1)
+  quantityAvailable Int      @default(1)
+  rentalDuration    String?  @default("2 Hours / Session")
+  notes             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model PickleballPaddleRental {
+  id              String   @id @default(cuid())
+  paddleId        String
+  paddleName      String
+  customerName    String
+  customerContact String?
+  quantity        Int      @default(1)
+  courtAssigned   String?
+  rentedAt        String
+  returnDue       String?
+  returnedAt      String?
+  status          String   @default("Active")
+  totalFee        Float    @default(0)
+  paymentStatus   String   @default("pending")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([paddleId])
+  @@index([customerName])
+}
+
+model PickleballTournament {
+  id              String   @id @default(cuid())
+  name            String
+  format          String   @default("pairing")
+  type            String   @default("Open Category")
+  date            String
+  time            String?
+  location        String   @default("ROL-EMS Resort – Courts 1 & 2")
+  registrationFee Float    @default(500)
+  maxTeams        Int      @default(16)
+  prizePool       String?
+  status          String   @default("upcoming")
+  published       Boolean  @default(true)
+  championPair    String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model PickleballMatch {
+  id           String   @id @default(cuid())
+  tournamentId String?
+  matchType    String   @default("mini-match")
+  round        String?
+  court        String
+  date         String
+  time         String
+  status       String   @default("scheduled")
+  team1        String
+  team2        String
+  team1Score   Int      @default(0)
+  team2Score   Int      @default(0)
+  winnerName   String?
+  nextMatchId  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([tournamentId])
+  @@index([court, date])
+}
+
+model PickleballTransaction {
+  id            String   @id @default(cuid())
+  reference     String   @unique
+  type          String
+  amount        Float
+  paymentMethod String   @default("cash")
+  paymentStatus String   @default("completed")
+  description   String
+  customerName  String
+  customerEmail String?
+  relatedId     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([type])
+  @@index([customerName])
+}
+
+model PickleballCoach {
+  id              String   @id
+  name            String
+  sport           String   @default("Pickleball")
+  title           String
+  avatar          String?
+  bio             String?
+  rating          Float    @default(4.8)
+  hourlyRate      Float    @default(450)
+  experienceYears Int      @default(5)
+  availableDays   Json?
+  timeSlots       Json?
+  packages        Json?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  bookings        PickleballCoachingBooking[]
+
+  @@index([name])
+}
+
+model PickleballCoachingBooking {
+  id            String   @id
+  coachId       String
+  coachName     String
+  playerName    String
+  playerContact String?
+  sport         String   @default("Pickleball")
+  date          String
+  time          String
+  packageName   String
+  totalPrice    Float    @default(450)
+  status        String   @default("confirmed")
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  coach         PickleballCoach @relation(fields: [coachId], references: [id], onDelete: Cascade)
+
+  @@index([coachId])
+  @@index([date])
+  @@index([playerName])
 }

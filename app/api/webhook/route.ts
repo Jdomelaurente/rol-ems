@@ -100,6 +100,34 @@ export async function POST(req: NextRequest) {
       where: { reference },
       data: { status: 'confirmed' },
     })
+
+    // Also sync Pickleball reservation if applicable
+    await prisma.pickleballReservation.updateMany({
+      where: { bookingReference: reference },
+      data: { paymentStatus: 'paid', bookingStatus: 'confirmed' },
+    }).catch(() => {})
+
+    // Sync legacy/context state document
+    const stateRow = await prisma.pickleballState.findUnique({ where: { key: 'main' } }).catch(() => null)
+    if (stateRow && stateRow.data && typeof stateRow.data === 'object') {
+      const stateData: any = stateRow.data
+      if (Array.isArray(stateData.reservations)) {
+        let updatedAny = false
+        stateData.reservations = stateData.reservations.map((r: any) => {
+          if (r.bookingId === reference || r.id === reference) {
+            updatedAny = true
+            return { ...r, paymentStatus: 'paid', bookingStatus: 'confirmed' }
+          }
+          return r
+        })
+        if (updatedAny) {
+          await prisma.pickleballState.update({
+            where: { key: 'main' },
+            data: { data: stateData },
+          }).catch(() => {})
+        }
+      }
+    }
   } catch (err) {
     console.error('Webhook: failed to confirm booking in DB', err)
   }
