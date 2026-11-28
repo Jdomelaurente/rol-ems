@@ -5,7 +5,26 @@ import { getLocalStateDocument, setLocalStateDocument, readLocalStore } from '@/
 import { hashPassword } from '@/lib/auth/password'
 import { courts as defaultCourts } from '@/lib/data'
 
-const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient }
+const globalForPrisma = globalThis as unknown as {
+  prisma?: PrismaClient
+  prismaConnectionString?: string
+}
+
+function resolveConnectionString(url: string): string {
+  if (process.env.DATABASE_URL_POOLER) return process.env.DATABASE_URL_POOLER
+  if (process.env.DATABASE_POOL_MODE === 'session') return url
+
+  try {
+    const parsed = new URL(url)
+    if (parsed.hostname.endsWith('.pooler.supabase.com') && parsed.port === '5432') {
+      parsed.port = '6543'
+      return parsed.toString()
+    }
+  } catch {
+    // Not a URL we can parse; use it as-is.
+  }
+  return url
+}
 
 export function isDatabaseConfigured(): boolean {
   const url = process.env.DATABASE_URL
@@ -15,14 +34,20 @@ export function isDatabaseConfigured(): boolean {
   return true
 }
 
+const parsedPoolMax = Number(process.env.PRISMA_POOL_MAX ?? 5)
+const poolMax = Number.isFinite(parsedPoolMax) ? Math.max(1, parsedPoolMax) : 5
+
 function createRealClient(): PrismaClient {
-  const connectionString = process.env.DATABASE_URL!
+  const rawUrl = process.env.DATABASE_URL!
+  const connectionString = resolveConnectionString(rawUrl)
 
   const pool = new Pool({
     connectionString,
     ssl: connectionString.includes('supabase.co') || connectionString.includes('pooler.supabase.com')
       ? { rejectUnauthorized: false }
       : false,
+    max: poolMax,
+    idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 5000,
   })
 
@@ -377,4 +402,6 @@ async function executeLocalFallback(model: string, method: string, args: any[]):
 
 export const prisma = globalForPrisma.prisma ?? createResilientPrismaProxy()
 
-if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma
+if (process.env.NODE_ENV !== 'production') {
+  globalForPrisma.prisma = prisma
+}

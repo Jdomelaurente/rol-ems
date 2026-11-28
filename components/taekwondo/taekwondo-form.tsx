@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, CircleCheck, Loader2, Wallet } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, CircleCheck, Download, ExternalLink, Loader2, Wallet } from 'lucide-react'
 import { taekwondoOptions } from '@/lib/data'
 import { addBooking, getBookedTimes, isTimeTaken } from '@/lib/bookings'
 import ConsentCheckbox from '@/components/legal/ConsentCheckbox'
@@ -9,7 +9,7 @@ import ConsentCheckbox from '@/components/legal/ConsentCheckbox'
 type Step = 'schedule' | 'details' | 'review' | 'confirm'
 
 const paymentMethods = [
-  { id: 'online', label: 'Pay online (GCash, card, e-wallets)' },
+  { id: 'online', label: 'Pay online via GCash' },
   { id: 'cash', label: 'Pay at the venue' },
 ]
 
@@ -473,7 +473,7 @@ export default function TaekwondoBookingForm({ onDone }: { onDone: () => void })
               </div>
               {payment === 'online' && (
                 <p className="mt-2 text-[10px] text-[#6B756B]">
-                  You&apos;ll be redirected to our payment page to pay by GCash, card, PayPal, or other e-wallets.
+                  You&apos;ll be redirected to PayMongo to pay with GCash.
                 </p>
               )}
             </div>
@@ -495,7 +495,7 @@ export default function TaekwondoBookingForm({ onDone }: { onDone: () => void })
               <div className="flex justify-between py-1"><span className="text-[#6B756B]">Floor</span><span>{floor.name}</span></div>
               <div className="flex justify-between py-1"><span className="text-[#6B756B]">Date</span><span>{date} · {time}</span></div>
               <div className="flex justify-between py-1"><span className="text-[#6B756B]">Participants</span><span>{participants}</span></div>
-              <div className="flex justify-between py-1"><span className="text-[#6B756B]">Payment</span><span>{payment === 'online' ? 'Online (GCash / card)' : 'Pay at the venue'}</span></div>
+              <div className="flex justify-between py-1"><span className="text-[#6B756B]">Payment</span><span>{payment === 'online' ? 'Online (GCash)' : 'Pay at the venue'}</span></div>
               <div className="flex justify-between border-t border-[#222222]/15 pt-2 mt-2"><span className="text-[#6B756B]">Total</span><span className="font-bold text-[#1E5336]">{totalPrice}</span></div>
             </div>
           </div>
@@ -526,19 +526,32 @@ export default function TaekwondoBookingForm({ onDone }: { onDone: () => void })
       )}
 
       {step === 'confirm' && (
-        <div className="flex justify-center gap-4 border-t border-[#222222]/10 px-6 py-5">
-          <button
-            onClick={() => window.print()}
-            className="border border-[#1E5336] px-6 py-3 text-[10px] uppercase tracking-[0.16em] text-[#1E5336] hover:bg-[#1E5336] hover:text-[#FDFBF7]"
+        <div className="flex flex-wrap items-center justify-center gap-3 border-t border-[#222222]/10 px-6 py-5">
+          <a
+            href={`/api/receipt/pdf?ref=${encodeURIComponent(confirmedRef)}&download=1`}
+            download={`ROL-EMS-${confirmedRef}.pdf`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 bg-[#1E5336] px-5 py-3 text-[10px] uppercase tracking-[0.16em] text-[#FDFBF7] transition hover:bg-[#153d27]"
           >
-            Download receipt
-          </button>
+            <Download size={13} />
+            Download receipt (PDF)
+          </a>
+          <a
+            href={`/booking/receipt?ref=${encodeURIComponent(confirmedRef)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 border border-[#1E5336] px-5 py-3 text-[10px] uppercase tracking-[0.16em] text-[#1E5336] transition hover:bg-[#1E5336] hover:text-[#FDFBF7]"
+          >
+            <ExternalLink size={13} />
+            View receipt
+          </a>
           <button
             onClick={() => {
               reset()
               onDone()
             }}
-            className="bg-[#1E5336] px-6 py-3 text-[10px] uppercase tracking-[0.16em] text-[#FDFBF7] hover:bg-[#153d27]"
+            className="border border-[#222222]/20 px-5 py-3 text-[10px] uppercase tracking-[0.16em] text-[#6B756B] transition hover:border-[#222222]/50 hover:text-[#222222]"
           >
             Done
           </button>

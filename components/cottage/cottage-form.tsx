@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Loader2, Wallet } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Download, ExternalLink, Loader2, Wallet } from 'lucide-react'
 import { useCottageCatalog } from '@/context/CottageContext'
 import { peso, ratePrice, type CatalogOption } from '@/lib/cottage-catalog'
 import { addBooking, getBlockedDates, getBookedTimes, type BookingRecord } from '@/lib/bookings'
@@ -14,11 +14,16 @@ type BookingType = 'day' | 'overnight' | 'event'
 type BookingKind = 'cottage' | 'event'
 
 const paymentMethods = [
-  { id: 'online', label: 'Pay online (GCash, card, e-wallets)' },
+  { id: 'online', label: 'Pay online via GCash' },
   { id: 'cash', label: 'Pay at the venue' },
 ]
 
 const timeSlots = ['10:00 AM', '11:00 AM', '12:00 PM', '1:00 PM', '2:00 PM', '3:00 PM', '4:00 PM', '5:00 PM', '6:00 PM', '7:00 PM', '8:00 PM']
+
+const todayIso = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 const steps: { key: Step; label: string }[] = [
   { key: 'type', label: 'Booking' },
@@ -27,7 +32,13 @@ const steps: { key: Step; label: string }[] = [
   { key: 'review', label: 'Review & pay' },
 ]
 
-export default function CottageBookingForm({ onDone }: { onDone: () => void }) {
+export default function CottageBookingForm({
+  onDone,
+  onSite = false,
+}: {
+  onDone: () => void
+  onSite?: boolean
+}) {
   const { catalog, loaded } = useCottageCatalog()
   const cottageOptions = catalog.cottages.filter((c) => c.active)
   const eventVenues = catalog.venues.filter((v) => v.active)
@@ -49,7 +60,7 @@ export default function CottageBookingForm({ onDone }: { onDone: () => void }) {
   const [nights, setNights] = useState(1)
   const [eventDetails, setEventDetails] = useState('')
   const [addOns, setAddOns] = useState<Record<string, number>>({})
-  const [date, setDate] = useState('')
+  const [date, setDate] = useState(() => (onSite ? todayIso() : ''))
   const [time, setTime] = useState('')
   const [guests, setGuests] = useState(4)
   const [name, setName] = useState('')
@@ -294,7 +305,7 @@ export default function CottageBookingForm({ onDone }: { onDone: () => void }) {
     setNights(1)
     setEventDetails('')
     setAddOns({})
-    setDate(''); setTime(''); setGuests(4); setName(''); setContact(''); setEmail(''); setPayment('online'); setPaying(false)
+    setDate(onSite ? todayIso() : ''); setTime(''); setGuests(4); setName(''); setContact(''); setEmail(''); setPayment('online'); setPaying(false)
   }
 
   return (
@@ -715,7 +726,12 @@ export default function CottageBookingForm({ onDone }: { onDone: () => void }) {
               </div>
               {payment === 'online' && (
                 <p className="mt-2 text-[10px] text-[#6B756B]">
-                  You&apos;ll be redirected to our payment page to pay by GCash, card, PayPal, or other e-wallets.
+                  You&apos;ll be redirected to PayMongo to pay with GCash.
+                </p>
+              )}
+              {payment === 'cash' && (
+                <p className="mt-2 text-[10px] text-[#6B756B]">
+                  Pay at the front desk when you arrive. We accept cash, GCash, and Maya.
                 </p>
               )}
             </div>
@@ -730,7 +746,10 @@ export default function CottageBookingForm({ onDone }: { onDone: () => void }) {
             </span>
             <h2 className="mt-5 font-serif text-3xl tracking-[-0.04em] text-[#1E5336]">Reservation confirmed</h2>
             <p className="mt-3 max-w-sm text-sm leading-6 text-[#6B756B]">
-              Your {kind === 'event' ? 'event venue' : 'cottage rental'} is on hold for {date} at {time}. A confirmation and receipt have been sent.
+              Your {kind === 'event' ? 'event venue' : 'cottage rental'} is on hold for {date} at {time}.{' '}
+              {email.trim()
+                ? 'A confirmation and receipt have been sent to your email.'
+                : 'Save your reference below — no email receipt was requested.'}
             </p>
             <div className="mt-6 w-full max-w-sm border border-[#222222]/15 p-4 text-left text-sm">
               <div className="flex justify-between py-1"><span className="text-[#6B756B]">Reference</span><span className="font-bold text-[#1E5336]">{confirmedRef}</span></div>
@@ -739,7 +758,7 @@ export default function CottageBookingForm({ onDone }: { onDone: () => void }) {
                 <div className="flex justify-between py-1"><span className="text-[#6B756B]">Add-ons</span><span>{formatAddOns()}</span></div>
               )}
               <div className="flex justify-between py-1"><span className="text-[#6B756B]">Guest</span><span>{name}</span></div>
-              <div className="flex justify-between py-1"><span className="text-[#6B756B]">Payment</span><span>{payment === 'online' ? 'Online (GCash / card)' : 'Pay at the venue'}</span></div>
+              <div className="flex justify-between py-1"><span className="text-[#6B756B]">Payment</span><span>{payment === 'online' ? 'Online (GCash)' : 'Pay at the venue'}</span></div>
               <div className="flex justify-between border-t border-[#222222]/15 pt-2 mt-2"><span className="text-[#6B756B]">Total</span><span className="font-bold text-[#1E5336]">{totalPrice}</span></div>
             </div>
           </div>
@@ -770,19 +789,32 @@ export default function CottageBookingForm({ onDone }: { onDone: () => void }) {
       )}
 
       {step === 'confirm' && (
-        <div className="flex justify-center gap-4 border-t border-[#222222]/10 px-6 py-5">
-          <button
-            onClick={() => window.print()}
-            className="border border-[#1E5336] px-6 py-3 text-[10px] uppercase tracking-[0.16em] text-[#1E5336] hover:bg-[#1E5336] hover:text-[#FDFBF7]"
+        <div className="flex flex-wrap items-center justify-center gap-3 border-t border-[#222222]/10 px-6 py-5">
+          <a
+            href={`/api/receipt/pdf?ref=${encodeURIComponent(confirmedRef)}&download=1`}
+            download={`ROL-EMS-${confirmedRef}.pdf`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 bg-[#1E5336] px-5 py-3 text-[10px] uppercase tracking-[0.16em] text-[#FDFBF7] transition hover:bg-[#153d27]"
           >
-            Download receipt
-          </button>
+            <Download size={13} />
+            Download receipt (PDF)
+          </a>
+          <a
+            href={`/booking/receipt?ref=${encodeURIComponent(confirmedRef)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 border border-[#1E5336] px-5 py-3 text-[10px] uppercase tracking-[0.16em] text-[#1E5336] transition hover:bg-[#1E5336] hover:text-[#FDFBF7]"
+          >
+            <ExternalLink size={13} />
+            View receipt
+          </a>
           <button
             onClick={() => {
               reset()
               onDone()
             }}
-            className="bg-[#1E5336] px-6 py-3 text-[10px] uppercase tracking-[0.16em] text-[#FDFBF7] hover:bg-[#153d27]"
+            className="border border-[#222222]/20 px-5 py-3 text-[10px] uppercase tracking-[0.16em] text-[#6B756B] transition hover:border-[#222222]/50 hover:text-[#222222]"
           >
             Done
           </button>
