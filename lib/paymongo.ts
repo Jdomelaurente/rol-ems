@@ -1,4 +1,4 @@
-const PAYMONGO_API = 'https://api.paymongo.com/v1'
+const PAYMONGO_API = 'https://api.paymongo.com'
 
 export type PayMongoMetadata = Record<string, string | number | boolean | null | undefined>
 
@@ -80,11 +80,92 @@ export type PaymentMethodResource = PayMongoResource<{
 export type CheckoutSessionResource = PayMongoResource<{
   amount?: number
   payment_status?: string
+  checkout_url?: string
+  reference_number?: string
+  payment_method_used?: string
+  customer_email?: string
   metadata?: Record<string, string>
   payments?: PayMongoResource[]
   billing?: Record<string, any>
   [key: string]: any
 }>
+
+/** Methods offered on PayMongo's hosted checkout page for guest bookings. */
+const SUPPORTED_CHECKOUT_METHODS = ['card', 'gcash', 'paymaya', 'qrph'] as const
+
+/**
+ * Payment methods can be tuned without a code deploy, e.g.
+ * PAYMONGO_PAYMENT_METHODS=card,gcash,paymaya,qrph
+ */
+export function checkoutPaymentMethods(): string[] {
+  const configured = process.env.PAYMONGO_PAYMENT_METHODS
+    ?.split(',')
+    .map((m) => m.trim().toLowerCase())
+    .filter((m): m is (typeof SUPPORTED_CHECKOUT_METHODS)[number] =>
+      (SUPPORTED_CHECKOUT_METHODS as readonly string[]).includes(m),
+    )
+
+  return configured?.length ? configured : [...SUPPORTED_CHECKOUT_METHODS]
+}
+
+/**
+ * Create a Hosted Checkout session (v2). PayMongo shows the enabled payment
+ * methods on its own page, so we never collect card details on our site.
+ */
+export async function createCheckoutSession(input: {
+  amount: number // centavos
+  description: string
+  reference: string
+  name?: string
+  email?: string
+  contact?: string
+  metadata?: PayMongoMetadata
+  successUrl: string
+  cancelUrl: string
+}): Promise<CheckoutSessionResource> {
+  const lineItemName = input.description.slice(0, 100) || 'ROL-EMS booking'
+
+  const data = await paymongoRequest<{ data: CheckoutSessionResource }>('/v2/checkout_sessions', {
+    method: 'POST',
+    body: JSON.stringify({
+      data: {
+        attributes: {
+          line_items: [
+            {
+              name: lineItemName,
+              description: input.description,
+              amount: input.amount,
+              currency: 'PHP',
+              quantity: 1,
+            },
+          ],
+          payment_method_types: checkoutPaymentMethods(),
+          reference_number: input.reference,
+          success_url: input.successUrl,
+          cancel_url: input.cancelUrl,
+          customer_email: input.email,
+          billing: {
+            ...(input.name ? { name: input.name } : {}),
+            ...(input.email ? { email: input.email } : {}),
+            ...(input.contact ? { phone: input.contact } : {}),
+          },
+          // We send our own branded receipt from lib/email.ts after the webhook.
+          send_email_receipt: false,
+          show_description: true,
+          show_line_items: true,
+          statement_descriptor: 'ROL-EMS',
+          metadata: sanitizeMetadata({
+            ...(input.metadata || {}),
+            reference: input.reference,
+            description: input.description,
+            email: input.email,
+          }),
+        },
+      },
+    }),
+  })
+  return data.data
+}
 
 export async function createPaymentIntent(input: {
   amount: number // centavos
@@ -93,7 +174,7 @@ export async function createPaymentIntent(input: {
   metadata?: PayMongoMetadata
   statementDescriptor?: string
 }): Promise<PaymentIntentResource> {
-  const data = await paymongoRequest<{ data: PaymentIntentResource }>('/payment_intents', {
+  const data = await paymongoRequest<{ data: PaymentIntentResource }>('/v1/payment_intents', {
     method: 'POST',
     body: JSON.stringify({
       data: {
@@ -128,7 +209,7 @@ export async function createPaymentMethod(input: {
 
   if (input.expirySeconds) attributes.expiry_seconds = input.expirySeconds
 
-  const data = await paymongoRequest<{ data: PaymentMethodResource }>('/payment_methods', {
+  const data = await paymongoRequest<{ data: PaymentMethodResource }>('/v1/payment_methods', {
     method: 'POST',
     body: JSON.stringify({ data: { attributes } }),
   })
@@ -141,7 +222,7 @@ export async function attachPaymentMethod(input: {
   returnUrl?: string
 }): Promise<PaymentIntentResource> {
   const data = await paymongoRequest<{ data: PaymentIntentResource }>(
-    `/payment_intents/${encodeURIComponent(input.intentId)}/attach`,
+    `/v1/payment_intents/${encodeURIComponent(input.intentId)}/attach`,
     {
       method: 'POST',
       body: JSON.stringify({
@@ -159,7 +240,7 @@ export async function attachPaymentMethod(input: {
 
 export async function retrievePaymentIntent(id: string): Promise<PaymentIntentResource> {
   const data = await paymongoRequest<{ data: PaymentIntentResource }>(
-    `/payment_intents/${encodeURIComponent(id)}`,
+    `/v1/payment_intents/${encodeURIComponent(id)}`,
     { method: 'GET' },
   )
   return data.data
@@ -167,7 +248,7 @@ export async function retrievePaymentIntent(id: string): Promise<PaymentIntentRe
 
 export async function retrieveCheckoutSession(id: string): Promise<CheckoutSessionResource> {
   const data = await paymongoRequest<{ data: CheckoutSessionResource }>(
-    `/checkout_sessions/${encodeURIComponent(id)}`,
+    `/v1/checkout_sessions/${encodeURIComponent(id)}`,
     { method: 'GET' },
   )
   return data.data
@@ -179,6 +260,7 @@ export function normalizePaidMethod(method?: string): string {
     case 'paymaya':
       return 'maya'
     case 'qrph':
+      return 'qrph'
     case 'grab_pay':
     case 'shopee_pay':
     case 'gcash':

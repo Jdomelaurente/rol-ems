@@ -216,8 +216,13 @@ function BookingContent() {
 
   // Proceed conditions
   const canProceedSchedule = !!date && !!startTime && !!endTime && isTimeOrderValid && !overlapConflict
-  const emailValid = /\S+@\S+\.\S+/.test(email.trim())
-  const canProceedDetails = name.trim().length > 1 && contact.trim().length > 6 && emailValid
+  // Pay at Counter guests can skip the email; online payments need it for the receipt.
+  const emailValid = email.trim() === '' || /\S+@\S+\.\S+/.test(email.trim())
+  const emailRequired = payment === 'Online Payment'
+  const hasUsableEmail = email.trim().length > 0 && emailValid
+  const canProceedDetails =
+    name.trim().length > 1 && contact.trim().length > 6 && emailValid && (!emailRequired || hasUsableEmail)
+  const canConfirm = consent && !paying && (!emailRequired || hasUsableEmail)
   const currentIndex = steps.findIndex((s) => s.key === step)
 
   const go = (s: Step) => setStep(s)
@@ -231,7 +236,7 @@ function BookingContent() {
   const goNext = () => {
     if (step === 'schedule' && canProceedSchedule) go('details')
     else if (step === 'details' && canProceedDetails) go('review')
-    else if (step === 'review' && consent && !paying) confirm()
+    else if (step === 'review' && canConfirm) confirm()
   }
 
   const facilityKey = selectedCourt ? `pickleball:${selectedCourt.name}` : ''
@@ -350,7 +355,7 @@ function BookingContent() {
       })
       const data = await res.json()
       if (data.checkout_url) {
-        if (data.id) localStorage.setItem('paymongo_payment_intent_id', data.id)
+        if (data.id) localStorage.setItem('paymongo_checkout_session_id', data.id)
         window.location.href = data.checkout_url
         return
       }
@@ -746,7 +751,7 @@ function BookingContent() {
           <div className="rounded-none border border-[#222222]/15 bg-[#FDFBF7] p-6 sm:p-8 shadow-sm">
             <h2 className="font-serif text-3xl tracking-[-0.04em] text-[#1E5336]">Guest Details & Equipment</h2>
             <p className="text-xs text-[#6B756B] mt-1 mb-6">
-              Please enter your contact information to receive your confirmation receipt.
+              Please enter your contact information. Add an email to receive your confirmation receipt.
             </p>
 
             <div className="space-y-6">
@@ -782,16 +787,28 @@ function BookingContent() {
 
               <div>
                 <label className="block text-[10px] uppercase tracking-[0.14em] text-[#6B756B] mb-1">
-                  Email Address * (For official receipt)
+                  Email Address{' '}
+                  {emailRequired ? (
+                    <span className="normal-case text-red-600">(required for online payment)</span>
+                  ) : (
+                    <span className="normal-case text-[#6B756B]/60">(optional)</span>
+                  )}
                 </label>
                 <input
                   type="email"
-                  required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="e.g. maria.santos@gmail.com"
-                  className="w-full rounded-none border border-[#222222]/20 bg-white p-3 text-xs font-medium outline-none focus:border-[#1E5336]"
+                  className={`w-full rounded-none border bg-white p-3 text-xs font-medium outline-none focus:border-[#1E5336] ${
+                    email === '' ? 'border-[#222222]/20' : emailValid ? 'border-green-600' : 'border-red-600'
+                  }`}
                 />
+                {email !== '' && !emailValid && (
+                  <span className="mt-1.5 block text-[10px] text-red-600">Please enter a valid email address.</span>
+                )}
+                <span className="mt-1.5 block text-[10px] text-[#6B756B]/70">
+                  We&apos;ll send your receipt and confirmation here after booking.
+                </span>
               </div>
 
               {/* Number of Players */}
@@ -944,6 +961,11 @@ function BookingContent() {
                 <span className="font-bold text-[#222222]">{name}</span>
               </div>
 
+              <div className="flex items-center justify-between border-b border-[#222222]/10 pb-3">
+                <span className="text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">Email</span>
+                <span className="font-bold text-[#222222]">{email || '—'}</span>
+              </div>
+
               {/* Total Price Highlight */}
               <div className="flex items-center justify-between pt-2">
                 <span className="text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">
@@ -971,7 +993,7 @@ function BookingContent() {
                   }`}
                 >
                   <p className="font-bold text-xs text-[#1E5336]">Online Payment</p>
-                  <p className="text-[10px] text-[#6B756B] mt-0.5">GCash</p>
+                  <p className="text-[10px] text-[#6B756B] mt-0.5">Card · GCash · Maya · QR Ph</p>
                 </button>
 
                 <button
@@ -987,6 +1009,16 @@ function BookingContent() {
                   <p className="text-[10px] text-[#6B756B] mt-0.5">Pay in cash upon arrival</p>
                 </button>
               </div>
+              {payment === 'Online Payment' && (
+                <p className="text-[10px] text-[#6B756B]">
+                  You&apos;ll choose Card (ATM/debit/credit), GCash, Maya, or QR Ph on PayMongo&apos;s secure checkout page.
+                </p>
+              )}
+              {emailRequired && !hasUsableEmail && (
+                <p className="mt-2 text-[10px] text-red-600">
+                  An email address is required for online payment. Go back to Guest Details to add one.
+                </p>
+              )}
             </div>
 
             {/* Legal Consent */}
@@ -1006,7 +1038,7 @@ function BookingContent() {
 
               <button
                 type="button"
-                disabled={!consent || paying}
+                disabled={!canConfirm}
                 onClick={confirm}
                 className="flex items-center gap-2 rounded-none bg-[#1E5336] px-8 py-3 text-[10px] uppercase tracking-[0.16em] text-[#FDFBF7] hover:bg-[#153d27] disabled:opacity-40 transition shadow-md"
               >
@@ -1041,7 +1073,10 @@ function BookingContent() {
               </p>
               <h2 className="font-serif text-3xl tracking-[-0.04em] text-[#1E5336] mt-1">We Look Forward to Seeing You!</h2>
               <p className="text-xs text-[#6B756B] mt-2">
-                Your pickleball court reservation has been booked. A confirmation email has been dispatched.
+                Your pickleball court reservation has been booked.{' '}
+                {email.trim()
+                  ? 'A confirmation and receipt have been sent to your email.'
+                  : 'Save your reference below — no email receipt was requested.'}
               </p>
             </div>
 

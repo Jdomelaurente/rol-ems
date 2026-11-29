@@ -52,6 +52,7 @@ function ReceiptContent() {
     cash: 'Cash at venue',
     gcash: 'GCash',
     maya: 'Maya',
+    qrph: 'QR Ph',
     card: 'Card',
     bank: 'Bank transfer',
   }
@@ -60,7 +61,7 @@ function ReceiptContent() {
     ? `Paid · ${methodLabels[booking.paidMethod || ''] || booking.paidMethod || 'At venue'}${booking.paymentReference ? ` (Ref ${booking.paymentReference})` : ''}`
     : booking.payment === 'cash'
     ? 'Pay at the venue'
-    : 'Online (GCash)'
+    : 'Online (PayMongo)'
 
   const rows: [string, string][] = [
     ['Reference', booking.reference],

@@ -46,7 +46,7 @@ function html({ reference, description, amount, name, date, time, guests, receip
     ['Booking', description],
     ...(date ? [['Date', `${date}${time ? ` · ${time}` : ''}`]] : []),
     ...(guests ? [['Guests', guests]] : []),
-    ['Payment', paymentLabel || (isCash ? 'Pay at the venue' : 'Online (GCash)')],
+    ['Payment', paymentLabel || (isCash ? 'Pay at the venue' : 'Online (PayMongo)')],
   ]
     .map(
       ([k, v]) =>

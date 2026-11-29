@@ -9,7 +9,7 @@ import ConsentCheckbox from '@/components/legal/ConsentCheckbox'
 type Step = 'schedule' | 'details' | 'review' | 'confirm'
 
 const paymentMethods = [
-  { id: 'online', label: 'Pay online via GCash' },
+  { id: 'online', label: 'Pay online via PayMongo' },
   { id: 'cash', label: 'Pay at the venue' },
 ]
 
@@ -177,7 +177,7 @@ export default function TaekwondoBookingForm({ onDone }: { onDone: () => void })
       })
       const data = await res.json()
       if (data.checkout_url) {
-        if (data.id) localStorage.setItem('paymongo_payment_intent_id', data.id)
+        if (data.id) localStorage.setItem('paymongo_checkout_session_id', data.id)
         window.location.href = data.checkout_url
         return
       }
@@ -473,7 +473,7 @@ export default function TaekwondoBookingForm({ onDone }: { onDone: () => void })
               </div>
               {payment === 'online' && (
                 <p className="mt-2 text-[10px] text-[#6B756B]">
-                  You&apos;ll be sent to GCash to confirm your payment.
+                  Choose Card (ATM/debit/credit), GCash, Maya, or QR Ph on PayMongo&apos;s secure checkout page.
                 </p>
               )}
             </div>
@@ -495,7 +495,7 @@ export default function TaekwondoBookingForm({ onDone }: { onDone: () => void })
               <div className="flex justify-between py-1"><span className="text-[#6B756B]">Floor</span><span>{floor.name}</span></div>
               <div className="flex justify-between py-1"><span className="text-[#6B756B]">Date</span><span>{date} · {time}</span></div>
               <div className="flex justify-between py-1"><span className="text-[#6B756B]">Participants</span><span>{participants}</span></div>
-              <div className="flex justify-between py-1"><span className="text-[#6B756B]">Payment</span><span>{payment === 'online' ? 'Online (GCash)' : 'Pay at the venue'}</span></div>
+              <div className="flex justify-between py-1"><span className="text-[#6B756B]">Payment</span><span>{payment === 'online' ? 'Online (PayMongo)' : 'Pay at the venue'}</span></div>
               <div className="flex justify-between border-t border-[#222222]/15 pt-2 mt-2"><span className="text-[#6B756B]">Total</span><span className="font-bold text-[#1E5336]">{totalPrice}</span></div>
             </div>
           </div>

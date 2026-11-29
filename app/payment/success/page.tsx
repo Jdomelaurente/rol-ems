@@ -14,31 +14,44 @@ function SuccessContent() {
 
   useEffect(() => {
     const demo = searchParams.get('demo') === 'true'
+    const ref = searchParams.get('ref')
     const id =
       searchParams.get('payment_intent_id') ||
       searchParams.get('session_id') ||
       (typeof window !== 'undefined'
-        ? localStorage.getItem('paymongo_payment_intent_id') ||
+        ? localStorage.getItem('paymongo_checkout_session_id') ||
+          localStorage.getItem('paymongo_payment_intent_id') ||
           localStorage.getItem('paymongo_session_id')
         : null)
 
     if (typeof window !== 'undefined') {
+      localStorage.removeItem('paymongo_checkout_session_id')
       localStorage.removeItem('paymongo_payment_intent_id')
       localStorage.removeItem('paymongo_session_id')
     }
 
-    if (!id) {
-      setState(demo ? 'paid' : 'skipped')
+    if (ref) setReference(ref)
+
+    if (demo) {
+      setState('paid')
+      return
+    }
+
+    // Hosted Checkout only adds ?ref=... to the success URL. The reference is
+    // enough to poll the booking after the webhook settles, even if the
+    // browser session was lost.
+    if (!id && !ref) {
+      setState('skipped')
       return
     }
 
     let cancelled = false
+    const maxAttempts = id ? 5 : 10
 
     const check = () => {
       attempt.current += 1
-      const param = id.startsWith('cs_') ? 'session_id' : 'payment_intent_id'
-      const ref = searchParams.get('ref')
-      const query = new URLSearchParams({ [param]: id })
+      const query = new URLSearchParams()
+      if (id) query.set(id.startsWith('cs_') ? 'session_id' : 'payment_intent_id', id)
       if (ref) query.set('ref', ref)
 
       fetch(`/api/receipt?${query.toString()}`)
@@ -46,22 +59,13 @@ function SuccessContent() {
           if (cancelled) return
           const data = await res.json().catch(() => null)
           if (res.ok && data?.paid) {
-            if (data?.reference) setReference(data.reference)
+            if (data?.reference || ref) setReference(data?.reference || ref)
             setState('paid')
             return
           }
-          if (res.ok && data && data.paid === false) {
-            // Give PayMongo a few seconds to flip the intent after the app
-            // returns; a cancelled payment will settle to "unpaid" here too.
-            if (attempt.current < 5) {
-              setTimeout(check, 2000)
-              return
-            }
-            if (data?.reference) setReference(data.reference)
-            setState('unpaid')
-            return
-          }
-          if (attempt.current < 5) {
+          // Give PayMongo a few seconds to settle after the redirect. A
+          // cancelled payment stays unpaid and ends the retries here.
+          if (attempt.current < maxAttempts) {
             setTimeout(check, 2000)
             return
           }
@@ -69,7 +73,7 @@ function SuccessContent() {
         })
         .catch(() => {
           if (cancelled) return
-          if (attempt.current < 5) setTimeout(check, 2000)
+          if (attempt.current < maxAttempts) setTimeout(check, 2000)
           else setState('unpaid')
         })
     }
@@ -86,7 +90,7 @@ function SuccessContent() {
         <Loader2 size={28} className="animate-spin text-[#1E5336]" />
         <h2 className="mt-5 font-serif text-2xl tracking-[-0.04em] text-[#1E5336]">Confirming your payment…</h2>
         <p className="mt-3 max-w-sm text-sm leading-6 text-[#6B756B]">
-          Please keep this page open while we check with GCash.
+          Please keep this page open while we confirm your payment with PayMongo.
         </p>
       </div>
     )
@@ -100,9 +104,8 @@ function SuccessContent() {
         </span>
         <h2 className="mt-5 font-serif text-3xl tracking-[-0.04em] text-[#1E5336]">Payment not completed</h2>
         <p className="mt-3 max-w-md text-sm leading-6 text-[#6B756B]">
-          We could not confirm a GCash payment for this booking. If you cancelled the GCash
-          confirmation, no money was taken and you can try again. If you were charged, contact us
-          with the reference below.
+          We could not confirm a payment for this booking. If you cancelled the payment, no money
+          was taken and you can try again. If you were charged, contact us with the reference below.
         </p>
         {reference && (
           <p className="mt-4 border border-[#222222]/15 px-4 py-2 text-xs tracking-[0.08em] text-[#6B756B]">
@@ -132,7 +135,7 @@ function SuccessContent() {
       <div className="mx-auto flex w-full max-w-2xl flex-col items-center bg-[#FDFBF7] px-6 py-16 text-center text-[#222222] shadow-2xl">
         <h2 className="font-serif text-3xl tracking-[-0.04em] text-[#1E5336]">Nothing to confirm</h2>
         <p className="mt-3 max-w-sm text-sm leading-6 text-[#6B756B]">
-          This page is used after a GCash payment. If you were sent here by mistake, head back to
+          This page is used after an online payment. If you were sent here by mistake, head back to
           the booking page.
         </p>
         <a

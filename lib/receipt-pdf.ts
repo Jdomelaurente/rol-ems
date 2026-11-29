@@ -118,6 +118,7 @@ export async function buildReceiptPdf(booking: ReceiptBooking): Promise<Uint8Arr
     cash: 'Cash at venue',
     gcash: 'GCash',
     maya: 'Maya',
+    qrph: 'QR Ph',
     card: 'Card',
     bank: 'Bank transfer',
   }
@@ -128,7 +129,7 @@ export async function buildReceiptPdf(booking: ReceiptBooking): Promise<Uint8Arr
     ? `Paid - ${methodLabel}${booking.paymentReference ? ` (Ref ${booking.paymentReference})` : ''}`
     : isCash
     ? 'Pay at the venue'
-    : 'Online (GCash)'
+    : 'Online (PayMongo)'
   const statusLabel = booking.status ? booking.status.charAt(0).toUpperCase() + booking.status.slice(1) : '-'
   const amount = `PHP ${Number(booking.amount || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`
 

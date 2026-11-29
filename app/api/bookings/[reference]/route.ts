@@ -6,12 +6,13 @@ import { sendReceiptEmail } from '@/lib/email'
 
 const validStatuses = ['pending', 'confirmed', 'completed', 'expired', 'cancelled']
 const validPaymentStatuses = ['unpaid', 'paid']
-const validPaidMethods = ['cash', 'gcash', 'maya', 'card', 'bank']
+const validPaidMethods = ['cash', 'gcash', 'maya', 'qrph', 'card', 'bank']
 
 const methodLabels: Record<string, string> = {
   cash: 'Cash at venue',
   gcash: 'GCash',
   maya: 'Maya',
+  qrph: 'QR Ph',
   card: 'Card',
   bank: 'Bank transfer',
 }

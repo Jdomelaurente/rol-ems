@@ -108,40 +108,53 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true })
   }
 
-  // Legacy flow: any Checkout Sessions created before the switch (e.g. an
-  // older admin payment link) still confirm through this event.
+  // Hosted Checkout (card / GCash / Maya / QR Ph) confirms here. Older
+  // checkout sessions created before the Payment Intent migration use the
+  // same event, so both are handled in one place.
   if (eventType === 'checkout_session.payment.paid') {
     const session = eventData?.data || event?.data?.data
     const attrs = session?.attributes || {}
     const sessionId = session?.id
 
     const payments = Array.isArray(attrs?.payments) ? attrs.payments : []
-    const firstPaid =
-      payments.find((p: any) => p?.attributes?.status === 'paid') || payments[0]
+    const paidPayment = payments.find((p: any) => p?.attributes?.status === 'paid') || payments[0]
+    const intentAttrs = attrs?.payment_intent?.attributes || {}
 
-    const billing = firstPaid?.attributes?.billing || attrs?.billing || {}
+    const billing = paidPayment?.attributes?.billing || attrs?.billing || {}
     const metadata = attrs?.metadata || {}
     const lineItems = attrs?.line_items || []
     const description =
       metadata?.description ||
       (Array.isArray(lineItems) && lineItems[0]?.description) ||
       (Array.isArray(lineItems) && lineItems[0]?.name) ||
+      attrs?.description ||
       'ROL-EMS booking'
 
-    const reference: string = metadata?.reference || sessionId || event?.data?.id || ''
+    // Never fall back to the session id: only our booking reference exists in
+    // the Booking table, and reference_number is the documented fallback.
+    const reference: string | undefined = metadata?.reference || attrs?.reference_number
 
     if (!reference) {
-      console.warn('Webhook: checkout session paid without a reference:', sessionId)
+      console.warn('Webhook: checkout session paid without a booking reference:', sessionId)
       return NextResponse.json({ received: true })
     }
 
+    const rawMethod =
+      paidPayment?.attributes?.source?.type ||
+      paidPayment?.attributes?.payment_method ||
+      attrs?.payment_method_used ||
+      'card'
+
     const { confirmed } = await fulfillBookingPayment({
       reference,
-      amountCents: firstPaid?.attributes?.amount || attrs?.amount,
-      paidMethod: firstPaid?.attributes?.payment_method || 'gcash',
-      paymentReference: firstPaid?.id,
+      amountCents:
+        paidPayment?.attributes?.amount ||
+        intentAttrs?.amount ||
+        attrs?.amount,
+      paidMethod: normalizePaidMethod(rawMethod),
+      paymentReference: paidPayment?.id || attrs?.payment_intent?.id,
       billingName: billing?.name || 'Guest',
-      billingEmail: billing?.email || metadata?.email,
+      billingEmail: billing?.email || attrs?.customer_email || metadata?.email,
       description,
       date: metadata?.date,
       time: metadata?.time,

@@ -54,21 +54,21 @@ These files contain live credentials and must never be committed. Keep this repo
 
 ## Payments
 
-Online payments use PayMongo's **Payment Intent + e-wallet** flow, not Hosted Checkout.
+Online guest payments use PayMongo's **Hosted Checkout v2** (`POST /v2/checkout_sessions`). Guests are redirected to PayMongo's hosted page and choose the payment type there — Card (credit/debit/prepaid, including ATM cards), GCash, Maya, or QR Ph. Card details are never collected on our site.
 
 | Where | Method | How it works |
 | ----- | ------ | ------------ |
-| Guest checkout | GCash (`gcash`) | Server creates a Payment Intent, attaches a GCash Payment Method, and redirects the guest to `next_action.redirect.url`. On mobile this opens the GCash app; on desktop it shows a scannable QR. |
-| Admin / counter | QR Ph (`qrph`) | The admin generates a 15-minute QR Ph code. The guest scans it with GCash, Maya, or a bank app. |
+| Guest checkout | Card, GCash, Maya, QR Ph (`card`, `gcash`, `paymaya`, `qrph`) | Server creates a Checkout Session with the enabled methods and redirects to `checkout_url`. The success URL only carries `?ref=<booking reference>`, so the success page polls `/api/receipt?ref=...` until the payment settles. |
+| Admin / counter | QR Ph (`qrph`) | The admin generates a 15-minute QR Ph code. The guest scans it with GCash, Maya, or a bank app. This still uses a Payment Intent. |
 
-Both paths confirm through `payment.paid`, so the webhook endpoint **must be subscribed to**:
+The webhook endpoint **must be subscribed to**:
 
-- `payment.paid`
-- `checkout_session.payment.paid` (kept for older checkout sessions)
+- `checkout_session.payment.paid` — primary confirmation for guest Hosted Checkout
+- `payment.paid` — admin/counter QR Ph links and older Payment Intents
 
-The booking is flipped to `paid` by `lib/payment-fulfillment.ts`. Whichever lands first — the webhook or the success page calling `/api/receipt` — sends the receipt email; the other request sees the booking is already paid and skips it, so guests never get duplicate receipts.
+The booking is flipped to `paid` by `lib/payment-fulfillment.ts`. Whichever lands first — the webhook or the success page calling `/api/receipt` — sends the receipt email; the other request sees the booking is already paid and skips it, so guests never get duplicate receipts. PayMongo's own receipt email is disabled (`send_email_receipt: false`) because `lib/email.ts` sends our branded receipt instead.
 
-Limits worth knowing: GCash Payment Intents expire after 4 hours and cap at ₱100,000 per transaction. Fees: GCash 2.23%, QR Ph 1.34% (both + 12% VAT).
+Optional: set `PAYMONGO_PAYMENT_METHODS=card,gcash,paymaya,qrph` to change which methods appear on the hosted page. Invalid values are ignored; the default is all four. The guest checkout route caps payments at ₱100,000 per transaction. Fees depend on the chosen method; QR Ph counter links are currently 1.34% + 12% VAT.
 
 To test locally, set `PAYMONGO_SECRET_KEY` to an `sk_test_…` key. If the key is missing or still the placeholder, checkout falls back to a simulated success page so the UI stays clickable.
 

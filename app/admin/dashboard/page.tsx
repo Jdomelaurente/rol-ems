@@ -27,6 +27,7 @@ const paidMethodLabel = (id?: string | null) => {
   if (!id) return ''
   if (id === 'gcash') return 'GCash'
   if (id === 'maya') return 'Maya'
+  if (id === 'qrph') return 'QR Ph'
   if (id === 'card') return 'Card'
   if (id === 'bank') return 'Bank transfer'
   if (id === 'cash') return 'Cash'

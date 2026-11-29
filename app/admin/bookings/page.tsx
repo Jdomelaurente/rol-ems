@@ -167,6 +167,7 @@ const paidMethods = [
   { id: 'cash', label: 'Cash' },
   { id: 'gcash', label: 'GCash' },
   { id: 'maya', label: 'Maya' },
+  { id: 'qrph', label: 'QR Ph' },
   { id: 'card', label: 'Card' },
   { id: 'bank', label: 'Bank transfer' },
 ] as const

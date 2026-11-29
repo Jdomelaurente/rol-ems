@@ -26,6 +26,8 @@ const methodLabel = (method?: string) => {
       return 'GCash'
     case 'maya':
       return 'Maya'
+    case 'qrph':
+      return 'QR Ph'
     case 'card':
       return 'Card'
     case 'bank':
