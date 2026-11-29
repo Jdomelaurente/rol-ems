@@ -1,6 +1,9 @@
+export type AdminRole = 'owner' | 'super_admin' | 'pickleball_admin' | 'pickleball_staff'
+
 export type SessionPayload = {
   userId: number
   username: string
+  role?: AdminRole | string
   exp: number
 }
 
@@ -61,7 +64,10 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
     const payload = JSON.parse(fromBase64Url(body)) as SessionPayload
     if (typeof payload.exp !== 'number' || Date.now() > payload.exp) return null
     if (typeof payload.userId !== 'number' || typeof payload.username !== 'string') return null
-    return payload
+    return {
+      ...payload,
+      role: payload.role || 'super_admin',
+    }
   } catch {
     return null
   }
@@ -73,4 +79,51 @@ export async function getSession(): Promise<SessionPayload | null> {
   const token = cookieStore.get(SESSION_COOKIE)?.value
   if (!token) return null
   return verifySessionToken(token)
+}
+
+export function isOwner(session: SessionPayload | null): boolean {
+  if (!session) return false
+  return session.role === 'owner' || session.role === 'super_admin' || session.username === 'admin'
+}
+
+export function isOwnerOrSuperAdmin(session: SessionPayload | null): boolean {
+  if (!session) return false
+  return session.role === 'owner' || session.role === 'super_admin' || session.username === 'admin'
+}
+
+export function hasOwnerAdminAccess(session: SessionPayload | null): boolean {
+  if (!session) return false
+  return (
+    session.role === 'owner' ||
+    session.role === 'super_admin' ||
+    session.username === 'admin' ||
+    session.role === 'pickleball_admin' ||
+    session.role === 'pickleball_staff'
+  )
+}
+
+export function hasSuperAdminAccess(session: SessionPayload | null): boolean {
+  if (!session) return false
+  return session.role === 'owner' || session.role === 'super_admin' || session.username === 'admin'
+}
+
+export function hasPickleballAdminAccess(session: SessionPayload | null): boolean {
+  if (!session) return false
+  return (
+    session.role === 'owner' ||
+    session.role === 'super_admin' ||
+    session.username === 'admin' ||
+    session.role === 'pickleball_admin'
+  )
+}
+
+export function hasPickleballStaffAccess(session: SessionPayload | null): boolean {
+  if (!session) return false
+  return (
+    session.role === 'owner' ||
+    session.role === 'super_admin' ||
+    session.username === 'admin' ||
+    session.role === 'pickleball_admin' ||
+    session.role === 'pickleball_staff'
+  )
 }

@@ -14,8 +14,10 @@ export async function GET() {
 
     const content = sanitizeSiteContent(row.data as Partial<SiteContent>)
     return NextResponse.json(content)
-  } catch (error) {
-    console.error('Database query failed in GET /api/site/state, returning fallback:', error)
+  } catch (error: any) {
+    if (error?.code !== 'ECONNREFUSED') {
+      console.error('Database query failed in GET /api/site/state, returning fallback:', error?.message || error)
+    }
     return NextResponse.json(defaultSiteContent)
   }
 }
@@ -35,8 +37,10 @@ export async function PUT(request: Request) {
     })
 
     return NextResponse.json(row.data)
-  } catch (error) {
-    console.error('Database query failed in PUT /api/site/state, returning fallback:', error)
+  } catch (error: any) {
+    if (error?.code !== 'ECONNREFUSED') {
+      console.error('Database query failed in PUT /api/site/state, returning fallback:', error?.message || error)
+    }
     return NextResponse.json(content)
   }
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import { prisma } from '@/lib/prisma'
 import { fulfillBookingPayment } from '@/lib/payment-fulfillment'
 import { normalizePaidMethod, retrievePaymentIntent } from '@/lib/paymongo'
 
@@ -42,6 +43,47 @@ function verifySignature(raw: string, header: string, secret: string): boolean {
 
   const plain = createHmac('sha256', secret).update(raw).digest('hex')
   return safeEqualHex(plain, value)
+}
+
+/**
+ * Keep the pickleball reservation and the shared context state in sync when a
+ * Hosted Checkout payment lands. The booking table is already handled by
+ * fulfillBookingPayment; these are the pickleball-specific mirrors.
+ */
+async function syncPickleballPayment(reference: string): Promise<void> {
+  try {
+    await prisma.pickleballReservation
+      .updateMany({
+        where: { bookingReference: reference },
+        data: { paymentStatus: 'paid', bookingStatus: 'confirmed' },
+      })
+      .catch(() => {})
+
+    const stateRow = await prisma.pickleballState
+      .findUnique({ where: { key: 'main' } })
+      .catch(() => null)
+
+    if (stateRow && stateRow.data && typeof stateRow.data === 'object') {
+      const stateData: any = stateRow.data
+      if (Array.isArray(stateData.reservations)) {
+        let updatedAny = false
+        stateData.reservations = stateData.reservations.map((r: any) => {
+          if (r.bookingId === reference || r.id === reference) {
+            updatedAny = true
+            return { ...r, paymentStatus: 'paid', bookingStatus: 'confirmed' }
+          }
+          return r
+        })
+        if (updatedAny) {
+          await prisma.pickleballState
+            .update({ where: { key: 'main' }, data: { data: stateData } })
+            .catch(() => {})
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Webhook: failed to sync pickleball payment state', err)
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -104,6 +146,8 @@ export async function POST(req: NextRequest) {
       guests: metadata?.guests,
     })
 
+    await syncPickleballPayment(reference)
+
     console.log('Webhook: payment.paid', { reference, confirmed })
     return NextResponse.json({ received: true })
   }
@@ -160,6 +204,8 @@ export async function POST(req: NextRequest) {
       time: metadata?.time,
       guests: metadata?.guests,
     })
+
+    await syncPickleballPayment(reference)
 
     console.log('Webhook: checkout session paid', { reference, confirmed })
     return NextResponse.json({ received: true })

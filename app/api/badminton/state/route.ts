@@ -14,11 +14,10 @@ export async function GET() {
 
     const catalog = sanitizeBadmintonCatalog(row.data as Partial<BadmintonCatalog>)
     return NextResponse.json(catalog)
-  } catch (error) {
-    console.error(
-      'Database query failed in GET /api/badminton/state, returning fallback:',
-      error,
-    )
+  } catch (error: any) {
+    if (error?.code !== 'ECONNREFUSED') {
+      console.error('Database query failed in GET /api/badminton/state:', error?.message || error)
+    }
     return NextResponse.json(defaultBadmintonCatalog)
   }
 }
@@ -38,11 +37,10 @@ export async function PUT(request: Request) {
     })
 
     return NextResponse.json(row.data)
-  } catch (error) {
-    console.error(
-      'Database query failed in PUT /api/badminton/state, returning fallback:',
-      error,
-    )
+  } catch (error: any) {
+    if (error?.code !== 'ECONNREFUSED') {
+      console.error('Database query failed in PUT /api/badminton/state:', error?.message || error)
+    }
     return NextResponse.json(catalog)
   }
 }

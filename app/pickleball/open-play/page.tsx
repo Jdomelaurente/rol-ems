@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Flame,
+  ShieldCheck,
 } from 'lucide-react'
 import Navbar from '@/components/layout/Navbar'
 
@@ -51,6 +52,14 @@ function OpenPlayContent() {
   const [facePhoto, setFacePhoto] = useState<string>('')
   const [paymentRefNumber, setPaymentRefNumber] = useState('')
 
+  // Mandatory Valid ID Upload State
+  const [validIdUrl, setValidIdUrl] = useState('')
+  const [validIdPreview, setValidIdPreview] = useState('')
+  const [isUploadingId, setIsUploadingId] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [idUploadError, setIdUploadError] = useState('')
+  const [idFileName, setIdFileName] = useState('')
+
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'warning' | 'error'
     title: string
@@ -63,15 +72,59 @@ function OpenPlayContent() {
     }
   }, [initialTab])
 
-  const handleFacePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleIdUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    if (file) {
-      const reader = new FileReader()
-      reader.onloadend = () => {
-        setFacePhoto(reader.result as string)
-      }
-      reader.readAsDataURL(file)
+    if (!file) return
+    setIdUploadError('')
+
+    const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
+    if (!allowed.includes(file.type.toLowerCase())) {
+      setIdUploadError('Invalid format. Please select a JPG, JPEG, PNG, or WebP image.')
+      return
     }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setIdUploadError('File size exceeds 5MB limit. Please upload a smaller image.')
+      return
+    }
+
+    const reader = new FileReader()
+    reader.onloadend = () => {
+      setValidIdPreview(reader.result as string)
+    }
+    reader.readAsDataURL(file)
+
+    setIdFileName(file.name)
+    setIsUploadingId(true)
+
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+
+      const res = await fetch('/api/pickleball/upload-id', {
+        method: 'POST',
+        body: formData,
+      })
+
+      const data = await res.json()
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to upload valid ID.')
+      }
+
+      setValidIdUrl(data.url)
+    } catch (err: any) {
+      setIdUploadError(err.message || 'Error uploading ID image. Please try again.')
+      setValidIdUrl('')
+    } finally {
+      setIsUploadingId(false)
+    }
+  }
+
+  const handleRemoveId = () => {
+    setValidIdUrl('')
+    setValidIdPreview('')
+    setIdFileName('')
+    setIdUploadError('')
   }
 
   const handleOpenJoinModal = (session: OpenPlaySession) => {
@@ -80,6 +133,10 @@ function OpenPlayContent() {
     setPlayerName('')
     setPlayerContact('')
     setFacePhoto('')
+    setValidIdUrl('')
+    setValidIdPreview('')
+    setIdFileName('')
+    setIdUploadError('')
     setPaymentRefNumber('')
     setWantPaddleRental(false)
     setSelectedPaddleId('')
@@ -87,52 +144,87 @@ function OpenPlayContent() {
     setIsJoinModalOpen(true)
   }
 
-  const handleConfirmJoin = (e: React.FormEvent) => {
+  const handleConfirmJoin = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!selectedSession || !playerName.trim()) return
+    if (!selectedSession || !playerName.trim() || isSubmitting) return
 
-    const result = joinOpenPlaySession(
-      selectedSession.id,
-      playerName.trim(),
-      paymentMethod,
-      facePhoto || undefined
-    )
-
-    if (result.joined) {
-      if (wantPaddleRental && selectedPaddleId) {
-        const paddleObj = paddles.find((p) => p.id === selectedPaddleId)
-        if (paddleObj) {
-          rentPaddle({
-            paddleId: paddleObj.id,
-            paddleName: paddleObj.name,
-            renterName: playerName.trim(),
-            renterContact: playerContact.trim(),
-            attachedToType: 'Open Play',
-            attachedToId: selectedSession.id,
-            courtOrSession: `${selectedSession.court} (${selectedSession.startTime} - ${selectedSession.endTime})`,
-            date: selectedSession.date,
-            time: selectedSession.startTime,
-            duration: 'Open Play Session',
-            totalPrice: paddleObj.price,
-            paymentMethod,
-            paymentStatus: paymentMethod === 'Pay at Counter' ? 'pending' : 'paid',
-            status: paymentMethod === 'Pay at Counter' ? 'Reserved' : 'Active',
-          })
-        }
-      }
-      setFeedback({
-        type: 'success',
-        title: 'Registration Successful!',
-        message: `${playerName} is registered for ${selectedSession.court}. Payment method: ${paymentMethod}.${
-          paymentMethod === 'Pay at Counter' ? ' Present your face verification at the desk.' : ''
-        }`,
-      })
-    } else {
+    if (!validIdUrl) {
       setFeedback({
         type: 'error',
-        title: 'Registration Alert',
-        message: result.message,
+        title: 'ID Upload Mandatory',
+        message: 'An ID upload is required to register for Open Play and enter the queue.',
       })
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      const result = await joinOpenPlaySession(
+        selectedSession.id,
+        playerName.trim(),
+        paymentMethod,
+        validIdUrl
+      )
+
+      if (result.joined || result.inQueue) {
+        if (wantPaddleRental && selectedPaddleId) {
+          const paddleObj = paddles.find((p) => p.id === selectedPaddleId)
+          if (paddleObj) {
+            rentPaddle({
+              paddleId: paddleObj.id,
+              paddleName: paddleObj.name,
+              renterName: playerName.trim(),
+              renterContact: playerContact.trim(),
+              attachedToType: 'Open Play',
+              attachedToId: selectedSession.id,
+              courtOrSession: `${selectedSession.court} (${selectedSession.startTime} - ${selectedSession.endTime})`,
+              date: selectedSession.date,
+              time: selectedSession.startTime,
+              duration: 'Open Play Session',
+              totalPrice: paddleObj.price,
+              paymentMethod,
+              paymentStatus: paymentMethod === 'Pay at Counter' ? 'pending' : 'paid',
+              status: paymentMethod === 'Pay at Counter' ? 'Reserved' : 'Active',
+            })
+          }
+        }
+
+        const registeredCourt = selectedSession.court
+        const enteredName = playerName.trim()
+        const chosenPayment = paymentMethod
+
+        setFeedback({
+          type: 'success',
+          title: 'Successfully joined Open Play!',
+          message: `${enteredName} has successfully joined ${registeredCourt}. Payment method: ${chosenPayment}.${
+            chosenPayment === 'Pay at Counter'
+              ? ' Please present your verified ID at the reception counter upon arrival.'
+              : ' Your payment reference has been recorded.'
+          }`,
+        })
+
+        // Close modal and reset fields
+        setIsJoinModalOpen(false)
+        setPlayerName('')
+        setPlayerContact('')
+        setValidIdUrl('')
+        setValidIdPreview('')
+        setIdFileName('')
+      } else {
+        setFeedback({
+          type: 'error',
+          title: 'Registration Alert',
+          message: result.message || 'Could not complete registration. Please try again.',
+        })
+      }
+    } catch (err: any) {
+      setFeedback({
+        type: 'error',
+        title: 'Registration Error',
+        message: err?.message || 'An error occurred while registering. Please try again.',
+      })
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -168,6 +260,35 @@ function OpenPlayContent() {
       </section>
 
       <div className="mx-auto max-w-7xl px-6 py-8">
+        {feedback && (
+          <div
+            className={`mb-6 rounded-lg border p-4 text-xs flex items-start justify-between gap-3 shadow-xs ${
+              feedback.type === 'success'
+                ? 'border-emerald-500/40 bg-emerald-50 text-emerald-950'
+                : 'border-rose-500/40 bg-rose-50 text-rose-950'
+            }`}
+          >
+            <div className="flex items-start gap-3">
+              {feedback.type === 'success' ? (
+                <CheckCircle2 size={18} className="text-emerald-600 shrink-0 mt-0.5" />
+              ) : (
+                <AlertCircle size={18} className="text-rose-600 shrink-0 mt-0.5" />
+              )}
+              <div>
+                <p className="font-bold text-sm">{feedback.title}</p>
+                <p className="mt-0.5 text-xs opacity-90">{feedback.message}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setFeedback(null)}
+              className="font-bold text-gray-500 hover:text-black px-1"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
         {/* Open Play Sub-Navigation */}
         <div className="mb-8 flex flex-wrap gap-2 border-b border-[#222222]/10 pb-3">
           {[
@@ -438,6 +559,105 @@ function OpenPlayContent() {
                   />
                 </div>
 
+                {/* Mandatory ID Upload */}
+                <div className="rounded-lg border-2 border-[#1E5336]/30 bg-emerald-50/40 p-4 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#1E5336]">
+                      <ShieldCheck size={16} />
+                      <label className="uppercase tracking-wider">Upload ID *</label>
+                    </div>
+                    <span className="rounded bg-rose-100 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-rose-700">
+                      Required to Queue
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#6B756B]">
+                    Please upload a clear photo of your ID (e.g. Student ID, Company ID, Club Membership ID, or Government ID). Entry to the rotation queue requires identity verification.
+                  </p>
+
+                  {idUploadError && (
+                    <div className="flex items-center gap-1.5 rounded bg-rose-50 border border-rose-200 p-2 text-xs text-rose-700">
+                      <AlertCircle size={14} className="shrink-0" />
+                      <span>{idUploadError}</span>
+                    </div>
+                  )}
+
+                  {validIdPreview || validIdUrl ? (
+                    <div className="rounded-md border border-[#1E5336]/30 bg-white p-3 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <img
+                          src={validIdPreview || validIdUrl}
+                          alt="Player ID Preview"
+                          className="h-16 w-24 object-cover rounded border border-[#222222]/20 shadow-xs"
+                        />
+                        <div>
+                          <div className="flex items-center gap-1 text-xs font-bold text-[#1E5336]">
+                            <CheckCircle2 size={14} className="text-emerald-600" />
+                            <span>ID Attached</span>
+                          </div>
+                          {idFileName && (
+                            <p className="text-[10px] text-[#6B756B] truncate max-w-[160px]">{idFileName}</p>
+                          )}
+                          <span className="text-[9px] font-bold uppercase text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded">
+                            Verified for Queue
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <label className="cursor-pointer rounded bg-[#1E5336] px-2.5 py-1 text-[10px] uppercase font-bold tracking-wider text-white hover:bg-[#153d27] transition shadow-xs">
+                          Replace ID
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/jpg,image/png,image/webp"
+                            onChange={handleIdUpload}
+                            disabled={isUploadingId}
+                            className="hidden"
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={handleRemoveId}
+                          disabled={isUploadingId}
+                          className="rounded border border-rose-300 bg-white px-2 py-1 text-[10px] uppercase font-bold tracking-wider text-rose-700 hover:bg-rose-50 transition"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-md border-2 border-dashed border-[#1E5336]/40 bg-white p-5 text-center hover:border-[#1E5336] transition">
+                      {isUploadingId ? (
+                        <div className="flex flex-col items-center justify-center gap-1.5 py-1">
+                          <span className="animate-spin text-[#1E5336] font-bold text-base">⏳</span>
+                          <span className="text-xs font-bold text-[#1E5336]">Uploading and verifying ID image...</span>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col items-center justify-center gap-1.5">
+                          <Upload size={20} className="text-[#1E5336]" />
+                          <div>
+                            <p className="text-xs font-bold text-[#222222]">
+                              Click to upload ID
+                            </p>
+                            <p className="text-[10px] text-[#6B756B]">
+                              Supports Student, Company, Club, or Govt ID (JPG, JPEG, PNG, or WebP · Max 5MB)
+                            </p>
+                          </div>
+                          <label className="mt-1.5 inline-flex items-center gap-1.5 cursor-pointer rounded bg-[#1E5336] px-3 py-1.5 text-[10px] uppercase tracking-[0.14em] font-bold text-[#FDFBF7] hover:bg-[#153d27] transition shadow-xs">
+                            <Upload size={12} />
+                            <span>Select ID File</span>
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/jpg,image/png,image/webp"
+                              onChange={handleIdUpload}
+                              className="hidden"
+                            />
+                          </label>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
                 <div>
                   <label className="block text-[10px] uppercase tracking-[0.14em] font-bold text-[#6B756B] mb-1">
                     Select Payment Method *
@@ -463,49 +683,6 @@ function OpenPlayContent() {
                     ))}
                   </div>
                 </div>
-
-                {paymentMethod === 'Pay at Counter' && (
-                  <div className="rounded-md border-2 border-dashed border-[#1E5336]/40 bg-[#F3F0EC] p-4 text-center">
-                    <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-[#1E5336] mb-1">
-                      <Camera size={16} />
-                      <span>Upload Face Photo for Counter Verification</span>
-                    </div>
-                    <p className="text-[11px] text-[#6B756B] mb-3">
-                      Please upload a clear photo of your face so front desk staff can confirm your identity when paying at the counter.
-                    </p>
-
-                    {facePhoto ? (
-                      <div className="flex flex-col items-center gap-2">
-                        <img
-                          src={facePhoto}
-                          alt="Face Verification Preview"
-                          className="h-20 w-20 object-cover border-2 border-[#1E5336] rounded"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setFacePhoto('')}
-                          className="text-[11px] font-bold text-rose-700 hover:underline"
-                        >
-                          Remove / Re-upload
-                        </button>
-                      </div>
-                    ) : (
-                      <div>
-                        <label className="inline-flex items-center gap-1.5 rounded bg-[#1E5336] px-3.5 py-2 text-[10px] uppercase tracking-[0.14em] font-bold text-[#FDFBF7] hover:bg-[#153d27] cursor-pointer shadow-xs">
-                          <Upload size={14} />
-                          <span>Choose or Take Photo</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            capture="user"
-                            onChange={handleFacePhotoUpload}
-                            className="hidden"
-                          />
-                        </label>
-                      </div>
-                    )}
-                  </div>
-                )}
 
                 {(paymentMethod === 'GCash' || paymentMethod === 'Maya') && (
                   <div className="rounded-md border border-[#222222]/10 bg-[#F3F0EC] p-3.5 space-y-2">
@@ -558,11 +735,27 @@ function OpenPlayContent() {
                   </div>
                 )}
 
+                {!validIdUrl && (
+                  <p className="text-center text-[10px] font-semibold text-amber-700 italic">
+                    * Valid government ID upload is strictly required to join the session and queue.
+                  </p>
+                )}
+
                 <button
                   type="submit"
-                  className="w-full rounded-md bg-[#1E5336] py-3 text-[11px] uppercase tracking-[0.16em] font-bold text-[#FDFBF7] hover:bg-[#153d27] transition shadow-xs"
+                  disabled={!validIdUrl || isUploadingId || isSubmitting || !playerName.trim()}
+                  className="w-full rounded-md bg-[#1E5336] py-3 text-[11px] uppercase tracking-[0.16em] font-bold text-[#FDFBF7] hover:bg-[#153d27] disabled:opacity-40 disabled:cursor-not-allowed transition shadow-xs flex items-center justify-center gap-2"
                 >
-                  Confirm Registration
+                  {isSubmitting ? (
+                    <>
+                      <span className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      Registering Player...
+                    </>
+                  ) : isUploadingId ? (
+                    'Uploading ID...'
+                  ) : (
+                    'Confirm Registration & Enter Queue'
+                  )}
                 </button>
               </form>
             </div>

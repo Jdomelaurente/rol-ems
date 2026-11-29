@@ -854,30 +854,37 @@ function BookingContent() {
 
                 {addPaddle && (
                   <div className="grid gap-3 sm:grid-cols-2 pt-2 border-t border-[#222222]/10">
-                    {paddles
-                      .filter((p) => p.availability === 'Available')
-                      .slice(0, 4)
-                      .map((paddle) => (
-                        <div
-                          key={paddle.id}
-                          onClick={() => setSelectedPaddleId(paddle.id)}
-                          className={`cursor-pointer rounded-none border p-3 transition ${
-                            selectedPaddleId === paddle.id
-                              ? 'border-[#1E5336] bg-[#1E5336]/5 ring-1 ring-[#1E5336]'
-                              : 'border-[#222222]/15 hover:border-[#1E5336]'
-                          }`}
-                        >
-                          <div className="flex justify-between items-start">
-                            <div>
-                              <p className="font-bold text-xs text-[#222222]">{paddle.name}</p>
-                              <p className="text-[10px] text-[#6B756B]">{paddle.brand} · {paddle.type}</p>
+                    {paddles.filter((p) => p.availability === 'Available' && p.quantityAvailable > 0).length === 0 ? (
+                      <p className="col-span-full text-xs text-[#6B756B] py-2">
+                        No rental paddles are currently available in inventory.
+                      </p>
+                    ) : (
+                      paddles
+                        .filter((p) => p.availability === 'Available' && p.quantityAvailable > 0)
+                        .map((paddle) => (
+                          <div
+                            key={paddle.id}
+                            onClick={() => setSelectedPaddleId(paddle.id)}
+                            className={`cursor-pointer rounded-lg border p-3 transition ${
+                              selectedPaddleId === paddle.id
+                                ? 'border-[#1E5336] bg-[#1E5336]/5 ring-1 ring-[#1E5336]'
+                                : 'border-[#222222]/15 hover:border-[#1E5336]'
+                            }`}
+                          >
+                            <div className="flex justify-between items-start">
+                              <div>
+                                <p className="font-bold text-xs text-[#222222]">{paddle.name}</p>
+                                <p className="text-[10px] text-[#6B756B]">
+                                  {paddle.brand} · {paddle.type} ({paddle.quantityAvailable} in stock)
+                                </p>
+                              </div>
+                              <span className="font-mono text-xs font-bold text-[#1E5336]">
+                                +₱{paddle.price}
+                              </span>
                             </div>
-                            <span className="text-xs font-bold text-[#1E5336]">
-                              +₱{paddle.price}
-                            </span>
                           </div>
-                        </div>
-                      ))}
+                        ))
+                    )}
                   </div>
                 )}
               </div>

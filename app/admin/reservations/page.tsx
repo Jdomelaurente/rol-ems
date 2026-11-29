@@ -6,7 +6,7 @@ import type { Reservation } from '@/lib/data'
 import { courts as defaultCourts } from '@/lib/data'
 import { usePickleball } from '@/context/PickleballContext'
 import { calculateEndTime, isCourtSlotOverlapping, parseTimeToMinutes } from '@/lib/booking-overlap'
-import { ArrowLeft, Check, X, CreditCard, Search, Filter, Edit2, AlertCircle } from 'lucide-react'
+import { ArrowLeft, Check, X, CreditCard, Search, Filter, Edit2, AlertCircle, ShieldCheck, Eye, ExternalLink } from 'lucide-react'
 
 const timeSlots = ['7:00 AM', '8:00 AM', '9:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '1:00 PM', '2:00 PM', '3:00 PM', '4:00 PM', '5:00 PM', '6:00 PM', '7:00 PM', '8:00 PM']
 
@@ -15,6 +15,7 @@ export default function AdminReservationsPage() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('All')
   const [editingRes, setEditingRes] = useState<Reservation | null>(null)
+  const [viewingIdRes, setViewingIdRes] = useState<Reservation | null>(null)
   const [editError, setEditError] = useState('')
 
   // Form states for modal
@@ -101,7 +102,50 @@ export default function AdminReservationsPage() {
       bookingStatus: editBookingStatus,
     })
 
+    if (editingRes.bookingId) {
+      fetch(`/api/bookings/${encodeURIComponent(editingRes.bookingId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: editBookingStatus === 'cancelled' ? 'cancelled' : editPaymentStatus === 'paid' ? 'confirmed' : editBookingStatus,
+        }),
+      }).catch((err) => console.warn('Sync booking table failed:', err))
+    }
+
     setEditingRes(null)
+  }
+
+  const handleQuickConfirm = (r: Reservation) => {
+    updateReservation(r.id, { bookingStatus: 'confirmed' })
+    if (r.bookingId) {
+      fetch(`/api/bookings/${encodeURIComponent(r.bookingId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'confirmed' }),
+      }).catch(() => {})
+    }
+  }
+
+  const handleQuickPay = (r: Reservation) => {
+    updateReservation(r.id, { paymentStatus: 'paid', bookingStatus: 'confirmed' })
+    if (r.bookingId) {
+      fetch(`/api/bookings/${encodeURIComponent(r.bookingId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'confirmed' }),
+      }).catch(() => {})
+    }
+  }
+
+  const handleQuickCancel = (r: Reservation) => {
+    cancelReservation(r.id)
+    if (r.bookingId) {
+      fetch(`/api/bookings/${encodeURIComponent(r.bookingId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'cancelled' }),
+      }).catch(() => {})
+    }
   }
 
   return (
@@ -163,6 +207,7 @@ export default function AdminReservationsPage() {
                 <tr>
                   <th className="p-4">Booking ID</th>
                   <th className="p-4">Customer</th>
+                  <th className="p-4">Payment Receipt</th>
                   <th className="p-4">Court</th>
                   <th className="p-4">Date & Time Range</th>
                   <th className="p-4">Payment Method</th>
@@ -175,10 +220,26 @@ export default function AdminReservationsPage() {
               <tbody className="divide-y divide-[#222222]/10">
                 {filtered.map((r) => {
                   const endT = calculateEndTime(r.time, r.duration || 1)
+                  const receiptUrl = (r as any).paymentReceiptUrl || r.validIdUrl
                   return (
                     <tr key={r.id} className="hover:bg-[#F3F0EC]/40">
                       <td className="p-4 font-mono font-bold text-[#222222]">{r.bookingId}</td>
                       <td className="p-4 font-semibold text-[#222222]">{r.customerName}</td>
+                      <td className="p-4">
+                        {receiptUrl ? (
+                          <button
+                            type="button"
+                            onClick={() => setViewingIdRes(r)}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-[#1E5336]/30 bg-emerald-50 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[#1E5336] hover:bg-emerald-100 transition shadow-2xs"
+                            title="Click to inspect uploaded payment receipt"
+                          >
+                            <CreditCard size={12} className="text-emerald-700" />
+                            <span>View Receipt</span>
+                          </button>
+                        ) : (
+                          <span className="text-[10px] text-gray-400 italic">No Receipt</span>
+                        )}
+                      </td>
                       <td className="p-4 font-bold text-[#1E5336]">{r.court}</td>
                       <td className="p-4 text-[#222222]">
                         <span className="font-semibold">{r.date}</span>
@@ -206,7 +267,7 @@ export default function AdminReservationsPage() {
                         <div className="flex items-center justify-center gap-1">
                           {r.bookingStatus !== 'confirmed' && (
                             <button
-                              onClick={() => updateReservation(r.id, { bookingStatus: 'confirmed' })}
+                              onClick={() => handleQuickConfirm(r)}
                               className="rounded bg-emerald-600 p-1.5 text-white hover:bg-emerald-700 transition"
                               title="Confirm Booking"
                             >
@@ -215,7 +276,7 @@ export default function AdminReservationsPage() {
                           )}
                           {r.paymentStatus !== 'paid' && (
                             <button
-                              onClick={() => updateReservation(r.id, { paymentStatus: 'paid' })}
+                              onClick={() => handleQuickPay(r)}
                               className="rounded bg-amber-500 p-1.5 text-white hover:bg-amber-600 transition"
                               title="Mark as Paid"
                             >
@@ -231,7 +292,7 @@ export default function AdminReservationsPage() {
                           </button>
                           {r.bookingStatus !== 'cancelled' && (
                             <button
-                              onClick={() => cancelReservation(r.id)}
+                              onClick={() => handleQuickCancel(r)}
                               className="rounded bg-red-600 p-1.5 text-white hover:bg-red-700 transition"
                               title="Cancel Reservation"
                             >
@@ -385,6 +446,78 @@ export default function AdminReservationsPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* View Valid ID Modal */}
+      {viewingIdRes && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="w-full max-w-2xl rounded-xl border border-[#222222]/20 bg-[#FDFBF7] p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#222222]/10 pb-3 mb-4">
+              <div className="flex items-center gap-2">
+                <ShieldCheck size={20} className="text-[#1E5336]" />
+                <div>
+                  <h3 className="font-serif text-xl font-bold text-[#1E5336]">
+                    Booking Payment Receipt
+                  </h3>
+                  <p className="text-xs text-[#6B756B]">
+                    Customer: <strong className="text-[#222222]">{viewingIdRes.customerName}</strong> ({viewingIdRes.bookingId})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingIdRes(null)}
+                className="rounded p-1 text-gray-500 hover:bg-gray-200 hover:text-black transition"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div className="grid grid-cols-3 gap-2 bg-white p-3 rounded-md border text-xs">
+                <div>
+                  <span className="text-[10px] text-[#6B756B] uppercase font-bold block">Court</span>
+                  <span className="font-bold text-[#1E5336]">{viewingIdRes.court}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-[#6B756B] uppercase font-bold block">Date & Time</span>
+                  <span className="font-semibold">{viewingIdRes.date} ({viewingIdRes.time})</span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-[#6B756B] uppercase font-bold block">Status</span>
+                  <span className="font-bold uppercase text-emerald-700">{viewingIdRes.bookingStatus}</span>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-gray-200 bg-black/5 p-2 flex items-center justify-center max-h-[60vh] overflow-hidden">
+                <img
+                  src={(viewingIdRes as any).paymentReceiptUrl || viewingIdRes.validIdUrl}
+                  alt={`Payment Receipt of ${viewingIdRes.customerName}`}
+                  className="max-h-[55vh] max-w-full rounded object-contain shadow-sm"
+                />
+              </div>
+
+              <div className="flex items-center justify-between pt-2">
+                <a
+                  href={(viewingIdRes as any).paymentReceiptUrl || viewingIdRes.validIdUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1E5336] hover:underline"
+                >
+                  <ExternalLink size={14} /> Open Full Size in New Tab
+                </a>
+
+                <button
+                  type="button"
+                  onClick={() => setViewingIdRes(null)}
+                  className="rounded-md bg-[#1E5336] px-5 py-2 text-xs font-bold uppercase tracking-wider text-white hover:bg-[#153d27]"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

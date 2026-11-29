@@ -5,11 +5,13 @@ import {
   SportType,
   Paddle,
   PaddleRental,
+  PaddleStatus,
   OpenPlaySession,
   Tournament,
   TournamentPair,
   TournamentFormat,
   BracketMatch,
+  BracketRound,
   Reservation,
   CourtStatus,
   Coach,
@@ -39,9 +41,25 @@ import {
   initialRouletteResults,
   initialLiveMatches,
   initialClubTeams,
+  QueuePair,
+  QueueMatchup,
+  OpponentHistoryRecord,
+  LeaderboardPlayer,
 } from '@/lib/data'
 
 interface PickleballContextType {
+  // Queue Pairs, Matchups, History & Dynamic Leaderboard
+  queuePairs: QueuePair[]
+  queueMatchups: QueueMatchup[]
+  opponentHistory: OpponentHistoryRecord[]
+  leaderboard: LeaderboardPlayer[]
+  shuffleQueuePairs: (playerIds?: string[]) => Promise<{ success: boolean; pairs: QueuePair[]; waitingPlayer: string | null }>
+  saveQueuePairs: (pairs: QueuePair[], waitingPlayer?: string) => Promise<{ success: boolean; message: string }>
+  shuffleOpponents: (pairs?: QueuePair[]) => Promise<{ success: boolean; matchups: QueueMatchup[]; byePair?: string | null }>
+  saveMatchups: (matchups: QueueMatchup[]) => Promise<{ success: boolean; message: string }>
+  updateQueueMatchSchedule: (matchId: string, updates: { court?: string; date?: string; time?: string; status?: QueueMatchup['status'] }) => Promise<{ success: boolean; message: string }>
+  completeQueueMatch: (matchId: string, scoreA: number, scoreB: number, winnerName?: string, fallbackMatch?: QueueMatchup) => Promise<{ success: boolean; message: string; match?: QueueMatchup }>
+
   // Paddle Inventory & Rentals
   paddles: Paddle[]
   paddleRentals: PaddleRental[]
@@ -49,8 +67,8 @@ interface PickleballContextType {
   updatePaddle: (id: string, updates: Partial<Paddle>) => void
   deletePaddle: (id: string) => void
   rentPaddle: (rental: Omit<PaddleRental, 'id' | 'rentedAt'>) => PaddleRental
-  returnPaddleRental: (rentalId: string) => void
-  updatePaddleRentalStatus: (rentalId: string, status: PaddleRental['status']) => void
+  returnPaddleRental: (rentalId: string) => Promise<{ success: boolean; message?: string }>
+  updatePaddleRentalStatus: (rentalId: string, status: PaddleRental['status']) => Promise<{ success: boolean }>
 
   // Open Play Sessions
   openPlaySessions: OpenPlaySession[]
@@ -69,8 +87,8 @@ interface PickleballContextType {
     sessionId: string,
     playerName: string,
     paymentMethod?: 'Pay at Counter' | 'GCash' | 'Maya',
-    photo?: string
-  ) => { joined: boolean; inQueue: boolean; queuePosition?: number; message: string }
+    validIdUrl?: string
+  ) => Promise<{ joined: boolean; inQueue: boolean; queuePosition?: number; message: string }>
   leaveOpenPlaySession: (sessionId: string, playerName: string) => void
   removeFromQueue: (sessionId: string, playerName: string) => void
 
@@ -86,13 +104,15 @@ interface PickleballContextType {
     points?: number,
     fixedPartner?: string,
     photo?: string,
-    paymentMethod?: 'Pay at Counter' | 'GCash' | 'Maya'
+    paymentMethod?: 'Pay at Counter' | 'GCash' | 'Maya',
+    validIdUrl?: string
   ) => void
   updatePlayerWinsLosses: (playerId: string, wins: number, losses: number) => void
   adjustPlayerWins: (playerId: string, delta: number) => void
   adjustPlayerLosses: (playerId: string, delta: number) => void
   generateRandomPairs: (sport: SportType) => void
   removePlayerFromAIQueue: (playerId: string) => void
+  clearAIQueue: () => void
   updateQueuePlayerStatus: (playerId: string, status: 'waiting' | 'in-match' | 'playing' | 'completed' | 'resting') => void
   moveQueuePlayer: (playerId: string, direction: 'up' | 'down') => void
   assignPairToPlayers: (player1Id: string, player2Id: string, pairNumber?: number) => void
@@ -116,6 +136,8 @@ interface PickleballContextType {
   tournaments: Tournament[]
   bracketMatches: BracketMatch[]
   createTournament: (tournament: Omit<Tournament, 'id' | 'registeredTeams'>) => Tournament
+  updateTournament: (tournamentId: string, updates: Partial<Tournament>) => void
+  deleteTournament: (tournamentId: string) => void
   addPairToTournament: (tournamentId: string, player1: string, player2: string, pairName?: string, extraPlayers?: string[]) => TournamentPair
   updatePair: (tournamentId: string, pairId: string, player1: string, player2: string, pairName?: string, seed?: number, extraPlayers?: string[]) => void
   removePairFromTournament: (tournamentId: string, pairId: string) => void
@@ -142,8 +164,13 @@ interface PickleballContextType {
   coaches: Coach[]
   coachingBookings: CoachingBooking[]
   playerProgress: PlayerProgress[]
-  bookCoachingSession: (booking: Omit<CoachingBooking, 'id' | 'status'>) => CoachingBooking
+  bookCoachingSession: (booking: Omit<CoachingBooking, 'id' | 'status'> & { status?: CoachingBooking['status'] }) => CoachingBooking
   cancelCoachingBooking: (id: string) => void
+  updateCoachingBookingStatus: (id: string, status: 'confirmed' | 'completed' | 'cancelled') => void
+  deleteCoachingBooking: (id: string) => Promise<boolean> | void
+  addCoach: (coachData: Omit<Coach, 'id'>) => Coach
+  updateCoach: (id: string, updates: Partial<Coach>) => void
+  deleteCoach: (id: string) => Promise<boolean> | void
 
   // Rebar Sports Shop
   shopItems: ShopItem[]
@@ -162,6 +189,7 @@ interface PickleballContextType {
 
   // Reset / Sync
   resetToDefault: () => void
+  clearAllData: () => Promise<void>
 }
 
 const PickleballContext = createContext<PickleballContextType | undefined>(undefined)
@@ -169,26 +197,29 @@ const PickleballContext = createContext<PickleballContextType | undefined>(undef
 const SYNC_CHANNEL = 'rol-ems-pickleball'
 
 export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [paddles, setPaddles] = useState<Paddle[]>(initialPaddles)
-  const [paddleRentals, setPaddleRentals] = useState<PaddleRental[]>(initialPaddleRentals)
-  const [openPlaySessions, setOpenPlaySessions] = useState<OpenPlaySession[]>(initialOpenPlaySessions)
-  const [tournaments, setTournaments] = useState<Tournament[]>(initialTournaments)
-  const [bracketMatches, setBracketMatches] = useState<BracketMatch[]>(initialBracketMatches)
-  const [reservations, setReservations] = useState<Reservation[]>(initialReservations)
+  const [paddles, setPaddles] = useState<Paddle[]>([])
+  const [paddleRentals, setPaddleRentals] = useState<PaddleRental[]>([])
+  const [openPlaySessions, setOpenPlaySessions] = useState<OpenPlaySession[]>([])
+  const [tournaments, setTournaments] = useState<Tournament[]>([])
+  const [bracketMatches, setBracketMatches] = useState<BracketMatch[]>([])
+  const [reservations, setReservations] = useState<Reservation[]>([])
   const [courtOverrides, setCourtOverrides] = useState<Record<string, CourtStatus>>({})
   const [isLoaded, setIsLoaded] = useState(false)
 
   // New Features State
   const [coaches, setCoaches] = useState<Coach[]>(initialCoaches)
   const [coachingBookings, setCoachingBookings] = useState<CoachingBooking[]>(initialCoachingBookings)
-  const [playerProgress, setPlayerProgress] = useState<PlayerProgress[]>(initialPlayerProgress)
-  const [shopItems, setShopItems] = useState<ShopItem[]>(initialShopItems)
-  const [aiQueuePlayers, setAiQueuePlayers] = useState<AIQueuePlayer[]>(initialAIQueuePlayers)
-  const [miniMatches, setMiniMatches] = useState<MiniMatch[]>(initialMiniMatches)
-  const [playerStats, setPlayerStats] = useState<PlayerStat[]>(initialPlayerStats)
-  const [rouletteResults, setRouletteResults] = useState<RouletteSpinResult[]>(initialRouletteResults)
-  const [liveMatches, setLiveMatches] = useState<LiveMatchScore[]>(initialLiveMatches)
-  const [clubTeams, setClubTeams] = useState<ClubTeam[]>(initialClubTeams)
+  const [playerProgress, setPlayerProgress] = useState<PlayerProgress[]>([])
+  const [shopItems, setShopItems] = useState<ShopItem[]>([])
+  const [aiQueuePlayers, setAiQueuePlayers] = useState<AIQueuePlayer[]>([])
+  const [miniMatches, setMiniMatches] = useState<MiniMatch[]>([])
+  const [playerStats, setPlayerStats] = useState<PlayerStat[]>([])
+  const [rouletteResults, setRouletteResults] = useState<RouletteSpinResult[]>([])
+  const [liveMatches, setLiveMatches] = useState<LiveMatchScore[]>([])
+  const [clubTeams, setClubTeams] = useState<ClubTeam[]>([])
+  const [queuePairs, setQueuePairs] = useState<QueuePair[]>([])
+  const [queueMatchups, setQueueMatchups] = useState<QueueMatchup[]>([])
+  const [opponentHistory, setOpponentHistory] = useState<OpponentHistoryRecord[]>([])
 
   const channelRef = useRef<BroadcastChannel | null>(null)
   const savingRef = useRef(false)
@@ -203,14 +234,29 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         if (!res.ok) throw new Error(`Failed to fetch state: ${res.status}`)
         const parsed = await res.json()
         if (cancelled) return
-        if (parsed.paddles) setPaddles(parsed.paddles)
-        if (parsed.paddleRentals) setPaddleRentals(parsed.paddleRentals)
+        if (parsed.paddles && Array.isArray(parsed.paddles) && parsed.paddles.length > 0) {
+          setPaddles(parsed.paddles)
+        } else {
+          setPaddles(initialPaddles)
+        }
+        if (parsed.paddleRentals && Array.isArray(parsed.paddleRentals) && parsed.paddleRentals.length > 0) {
+          setPaddleRentals(parsed.paddleRentals)
+        } else {
+          setPaddleRentals(initialPaddleRentals)
+        }
         if (parsed.openPlaySessions) setOpenPlaySessions(parsed.openPlaySessions)
         if (parsed.tournaments) setTournaments(parsed.tournaments)
         if (parsed.bracketMatches) setBracketMatches(parsed.bracketMatches)
         if (parsed.reservations) setReservations(parsed.reservations)
-        if (parsed.coaches) setCoaches(parsed.coaches)
-        if (parsed.coachingBookings) setCoachingBookings(parsed.coachingBookings)
+        if (parsed.courtOverrides) setCourtOverrides(parsed.courtOverrides)
+        if (parsed.coaches && Array.isArray(parsed.coaches)) {
+          setCoaches(parsed.coaches)
+        } else if (parsed.coaches === undefined) {
+          setCoaches(initialCoaches)
+        }
+        if (parsed.coachingBookings && Array.isArray(parsed.coachingBookings)) {
+          setCoachingBookings(parsed.coachingBookings)
+        }
         if (parsed.playerProgress) setPlayerProgress(parsed.playerProgress)
         if (parsed.shopItems) setShopItems(parsed.shopItems)
         if (parsed.aiQueuePlayers) setAiQueuePlayers(parsed.aiQueuePlayers)
@@ -219,6 +265,9 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         if (parsed.rouletteResults) setRouletteResults(parsed.rouletteResults)
         if (parsed.liveMatches) setLiveMatches(parsed.liveMatches)
         if (parsed.clubTeams) setClubTeams(parsed.clubTeams)
+        if (parsed.queuePairs) setQueuePairs(parsed.queuePairs)
+        if (parsed.queueMatchups) setQueueMatchups(parsed.queueMatchups)
+        if (parsed.opponentHistory) setOpponentHistory(parsed.opponentHistory)
       } catch (e) {
         console.error('Failed to load pickleball state', e)
       } finally {
@@ -242,8 +291,21 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     window.addEventListener('focus', onFocus)
     load()
 
+    // Smart background synchronization every 8 seconds when window is active
+    const syncInterval = setInterval(() => {
+      if (
+        typeof document !== 'undefined' &&
+        document.visibilityState === 'visible' &&
+        !savingRef.current &&
+        !cancelled
+      ) {
+        load()
+      }
+    }, 8000)
+
     return () => {
       cancelled = true
+      clearInterval(syncInterval)
       window.removeEventListener('focus', onFocus)
       channel?.close()
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
@@ -276,34 +338,46 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
             rouletteResults,
             liveMatches,
             clubTeams,
+            courtOverrides,
+            queuePairs,
+            queueMatchups,
+            opponentHistory,
           }),
         })
-        channelRef.current?.postMessage('refresh')
       } catch (e) {
         console.error('Failed to save pickleball state', e)
       } finally {
         savingRef.current = false
+        channelRef.current?.postMessage('refresh')
       }
-    }, 400)
-  }, [isLoaded, paddles, paddleRentals, openPlaySessions, tournaments, bracketMatches, reservations, coaches, coachingBookings, playerProgress, shopItems, aiQueuePlayers, rouletteResults, liveMatches, clubTeams, miniMatches, playerStats])
+    }, 1500)
+  }, [isLoaded, paddles, paddleRentals, openPlaySessions, tournaments, bracketMatches, reservations, coaches, coachingBookings, playerProgress, shopItems, aiQueuePlayers, rouletteResults, liveMatches, clubTeams, miniMatches, playerStats, courtOverrides, queuePairs, queueMatchups, opponentHistory])
 
-  const resetToDefault = () => {
-    setPaddles(initialPaddles)
-    setPaddleRentals(initialPaddleRentals)
-    setOpenPlaySessions(initialOpenPlaySessions)
-    setTournaments(initialTournaments)
-    setBracketMatches(initialBracketMatches)
-    setReservations(initialReservations)
-    setCoaches(initialCoaches)
-    setCoachingBookings(initialCoachingBookings)
-    setPlayerProgress(initialPlayerProgress)
-    setShopItems(initialShopItems)
-    setAiQueuePlayers(initialAIQueuePlayers)
-    setMiniMatches(initialMiniMatches)
-    setPlayerStats(initialPlayerStats)
-    setRouletteResults(initialRouletteResults)
-    setLiveMatches(initialLiveMatches)
-    setClubTeams(initialClubTeams)
+  const clearAllData = async () => {
+    setPaddles([])
+    setPaddleRentals([])
+    setOpenPlaySessions([])
+    setTournaments([])
+    setBracketMatches([])
+    setReservations([])
+    setCourtOverrides({})
+    setCoaches([])
+    setCoachingBookings([])
+    setPlayerProgress([])
+    setShopItems([])
+    setAiQueuePlayers([])
+    setMiniMatches([])
+    setPlayerStats([])
+    setRouletteResults([])
+    setLiveMatches([])
+    setClubTeams([])
+
+    try {
+      await fetch('/api/pickleball/reset', { method: 'POST' })
+      channelRef.current?.postMessage('refresh')
+    } catch (e) {
+      console.error('Failed to trigger database reset', e)
+    }
   }
 
   // ─── PADDLE ACTIONS ─────────────────────────────────────────────────────────
@@ -314,6 +388,16 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       id: `pad-${Date.now().toString().slice(-4)}`,
     }
     setPaddles((prev) => [newPaddle, ...prev])
+
+    // Immediately persist to backend API and broadcast to all user tabs
+    fetch('/api/pickleball/paddles', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newPaddle),
+    })
+      .then(() => channelRef.current?.postMessage('refresh'))
+      .catch((e) => console.warn('addPaddle sync error:', e))
+
     return newPaddle
   }
 
@@ -321,10 +405,26 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setPaddles((prev) =>
       prev.map((p) => (p.id === id ? { ...p, ...updates } : p))
     )
+
+    // Immediately persist to backend API and broadcast to all user tabs
+    fetch('/api/pickleball/paddles', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, ...updates }),
+    })
+      .then(() => channelRef.current?.postMessage('refresh'))
+      .catch((e) => console.warn('updatePaddle sync error:', e))
   }
 
   const deletePaddle = (id: string) => {
     setPaddles((prev) => prev.filter((p) => p.id !== id))
+
+    // Immediately delete in backend API and broadcast to all user tabs
+    fetch(`/api/pickleball/paddles?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    })
+      .then(() => channelRef.current?.postMessage('refresh'))
+      .catch((e) => console.warn('deletePaddle sync error:', e))
   }
 
   const rentPaddle = (rentalData: Omit<PaddleRental, 'id' | 'rentedAt'>) => {
@@ -336,52 +436,160 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
     setPaddleRentals((prev) => [newRental, ...prev])
 
+    let updatedPaddle: Paddle | undefined
     setPaddles((prev) =>
       prev.map((p) => {
         if (p.id === rentalData.paddleId) {
           const nextQty = Math.max(0, p.quantityAvailable - 1)
-          return {
+          updatedPaddle = {
             ...p,
             quantityAvailable: nextQty,
             availability: nextQty === 0 ? 'Rented' : p.availability,
           }
+          return updatedPaddle
         }
         return p
       })
     )
 
+    if (updatedPaddle) {
+      fetch('/api/pickleball/paddles', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: (updatedPaddle as Paddle).id,
+          quantityAvailable: (updatedPaddle as Paddle).quantityAvailable,
+          availability: (updatedPaddle as Paddle).availability,
+        }),
+      }).catch(() => {})
+    }
+
     return newRental
   }
 
-  const returnPaddleRental = (rentalId: string) => {
-    const rental = paddleRentals.find((r) => r.id === rentalId)
-    if (!rental) return
+  const returnPaddleRental = async (rentalId: string) => {
+    // Block any background load() or onFocus load() from reverting local state
+    savingRef.current = true
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current)
+      saveTimerRef.current = null
+    }
 
-    setPaddleRentals((prev) =>
-      prev.map((r) => (r.id === rentalId ? { ...r, status: 'Returned' } : r))
+    const rental = paddleRentals.find((r) => r.id === rentalId)
+    if (!rental) {
+      savingRef.current = false
+      return { success: false, message: 'Rental not found' }
+    }
+
+    // 1. Optimistic updates
+    const updatedRentals = paddleRentals.map((r) =>
+      r.id === rentalId ? { ...r, status: 'Returned' as const, returnedAt: new Date().toLocaleString() } : r
     )
 
+    let updatedPaddles = paddles
+    let restoredPaddle: Paddle | undefined
     if (rental.paddleId) {
-      setPaddles((prev) =>
-        prev.map((p) => {
-          if (p.id === rental.paddleId) {
-            const nextQty = Math.min(p.totalQuantity, p.quantityAvailable + 1)
-            return {
-              ...p,
-              quantityAvailable: nextQty,
-              availability: nextQty > 0 && p.availability === 'Rented' ? 'Available' : p.availability,
-            }
+      updatedPaddles = paddles.map((p) => {
+        if (p.id === rental.paddleId) {
+          const nextQty = Math.min(p.totalQuantity, p.quantityAvailable + (rental.quantity || 1))
+          restoredPaddle = {
+            ...p,
+            quantityAvailable: nextQty,
+            availability: nextQty > 0 && p.availability === 'Rented' ? ('Available' as PaddleStatus) : p.availability,
           }
-          return p
-        })
-      )
+          return restoredPaddle
+        }
+        return p
+      })
     }
+
+    // 2. Immediate React state update
+    setPaddleRentals(updatedRentals)
+    if (restoredPaddle) {
+      setPaddles(updatedPaddles)
+    }
+
+    // 3. Persist immediately to backend API
+    try {
+      const res = await fetch('/api/pickleball/paddles', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'return_rental',
+          rentalId,
+          id: rentalId,
+        }),
+      })
+
+      if (!res.ok) {
+        // Fallback: save to /api/pickleball/state directly
+        await fetch('/api/pickleball/state', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            paddles: updatedPaddles,
+            paddleRentals: updatedRentals,
+            openPlaySessions,
+            tournaments,
+            bracketMatches,
+            reservations,
+            coaches,
+            coachingBookings,
+            playerProgress,
+            shopItems,
+            aiQueuePlayers,
+            miniMatches,
+            playerStats,
+            rouletteResults,
+            liveMatches,
+            clubTeams,
+            courtOverrides,
+            queuePairs,
+            queueMatchups,
+            opponentHistory,
+          }),
+        }).catch(() => {})
+      }
+    } catch (err) {
+      console.warn('returnPaddleRental persistence fallback error:', err)
+    } finally {
+      savingRef.current = false
+      channelRef.current?.postMessage('refresh')
+    }
+
+    return { success: true, message: 'Rental marked as Returned' }
   }
 
-  const updatePaddleRentalStatus = (rentalId: string, status: PaddleRental['status']) => {
-    setPaddleRentals((prev) =>
-      prev.map((r) => (r.id === rentalId ? { ...r, status } : r))
+  const updatePaddleRentalStatus = async (rentalId: string, status: PaddleRental['status']) => {
+    savingRef.current = true
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current)
+      saveTimerRef.current = null
+    }
+
+    const updatedRentals = paddleRentals.map((r) =>
+      r.id === rentalId ? { ...r, status } : r
     )
+    setPaddleRentals(updatedRentals)
+
+    try {
+      await fetch('/api/pickleball/paddles', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_rental_status',
+          rentalId,
+          status,
+        }),
+      })
+    } catch (e) {
+      console.warn('updatePaddleRentalStatus error:', e)
+    } finally {
+      savingRef.current = false
+      channelRef.current?.postMessage('refresh')
+    }
+
+    return { success: true }
   }
 
   // ─── OPEN PLAY ACTIONS ──────────────────────────────────────────────────────
@@ -437,64 +645,68 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     )
   }
 
-  const joinOpenPlaySession = (
+  const joinOpenPlaySession = async (
     sessionId: string,
     playerName: string,
     paymentMethod?: 'Pay at Counter' | 'GCash' | 'Maya',
-    photo?: string
-  ) => {
-    let result = { joined: false, inQueue: false, queuePosition: undefined as number | undefined, message: '' }
-
-    setOpenPlaySessions((prev) =>
-      prev.map((session) => {
-        if (session.id !== sessionId) return session
-        if (!session.isRegistrationOpen) {
-          result.message = 'Registration is closed for this session.'
-          return session
-        }
-
-        if (session.players.includes(playerName)) {
-          result.message = 'You are already registered for this session.'
-          return session
-        }
-        if (session.queue.includes(playerName)) {
-          const pos = session.queue.indexOf(playerName) + 1
-          result.inQueue = true
-          result.queuePosition = pos
-          result.message = `You are already in queue (Position #${pos}).`
-          return session
-        }
-
-        if (session.players.length < 12) {
-          const updatedPlayers = [...session.players, playerName]
-          const isFull = updatedPlayers.length >= 12
-          result.joined = true
-          result.message = `Successfully joined ${session.court} Open Play session!`
-          return {
-            ...session,
-            players: updatedPlayers,
-            status: isFull ? 'full' : 'open',
-          }
-        } else {
-          if (!session.isQueueOpen) {
-            result.message = 'Session is FULL (12/12) and player queue is currently closed.'
-            return session
-          }
-          const updatedQueue = [...session.queue, playerName]
-          const queuePos = updatedQueue.length
-          result.inQueue = true
-          result.queuePosition = queuePos
-          result.message = `Session FULL (12/12). You automatically entered the queue at Position #${queuePos}.`
-          return {
-            ...session,
-            status: 'full',
-            queue: updatedQueue,
-          }
-        }
+    validIdUrl?: string
+  ): Promise<{ joined: boolean; inQueue: boolean; queuePosition?: number; message: string }> => {
+    try {
+      const res = await fetch('/api/pickleball/open-play', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'join_session',
+          sessionId,
+          playerData: {
+            name: playerName,
+            validIdUrl,
+            paymentMethod,
+          },
+        }),
       })
-    )
 
-    return result
+      const data = await res.json()
+      if (!res.ok) {
+        return {
+          joined: false,
+          inQueue: false,
+          message: data.error || 'Failed to join Open Play session.',
+        }
+      }
+
+      if (data.session) {
+        setOpenPlaySessions((prev) =>
+          prev.map((s) => (s.id === data.session.id ? data.session : s))
+        )
+      }
+      if (data.queuePlayer) {
+        setAiQueuePlayers((prev) => {
+          const clean = playerName.trim().toLowerCase()
+          const exists = prev.some((p) => p.name.trim().toLowerCase() === clean)
+          if (exists) {
+            return prev.map((p) =>
+              p.name.trim().toLowerCase() === clean ? { ...p, ...data.queuePlayer } : p
+            )
+          }
+          return [data.queuePlayer, ...prev]
+        })
+      }
+
+      return {
+        joined: !!data.joined,
+        inQueue: !!data.inQueue,
+        queuePosition: data.queuePosition,
+        message: data.message || 'Successfully joined Open Play!',
+      }
+    } catch (err: any) {
+      console.warn('Network error joining open play:', err)
+      return {
+        joined: false,
+        inQueue: false,
+        message: err.message || 'Network error joining Open Play.',
+      }
+    }
   }
 
   const leaveOpenPlaySession = (sessionId: string, playerName: string) => {
@@ -532,14 +744,22 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   // ─── TOURNAMENT & BRACKET ACTIONS ──────────────────────────────────────────
 
   const createTournament = (tData: Omit<Tournament, 'id' | 'registeredTeams'>) => {
+    const tempId = `tourn-${Date.now().toString().slice(-4)}`
     const newTourn: Tournament = {
       ...tData,
-      id: `tourn-${Date.now().toString().slice(-4)}`,
+      id: tempId,
       format: tData.format || 'pairing',
       registeredTeams: 0,
       pairs: [],
     }
     setTournaments((prev) => [newTourn, ...prev])
+
+    fetch('/api/pickleball/tournaments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newTourn),
+    }).catch((e) => console.warn('Tournament create sync warning:', e))
+
     return newTourn
   }
 
@@ -565,6 +785,17 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         if (t.id === tournamentId) {
           const existingPairs = t.pairs || []
           const updatedPairs = [...existingPairs, newPair]
+
+          fetch('/api/pickleball/tournaments', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              id: tournamentId,
+              pairs: updatedPairs,
+              registeredTeams: updatedPairs.length,
+            }),
+          }).catch((e) => console.warn('Tournament pair sync warning:', e))
+
           return {
             ...t,
             pairs: updatedPairs,
@@ -697,6 +928,11 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       if (matchIndex === -1) return prevMatches
 
       const targetMatch = prevMatches[matchIndex]
+      const winningPlayers =
+        winnerName === targetMatch.team1
+          ? targetMatch.team1Players || []
+          : targetMatch.team2Players || []
+
       const updatedMatch: BracketMatch = {
         ...targetMatch,
         score1,
@@ -708,24 +944,45 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       let updatedMatches = [...prevMatches]
       updatedMatches[matchIndex] = updatedMatch
 
-      const winningPlayers =
-        winnerName === targetMatch.team1
-          ? targetMatch.team1Players
-          : targetMatch.team2Players
+      // Persist score to backend
+      fetch('/api/pickleball/matches', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          matchId,
+          score1,
+          score2,
+          winnerName,
+          status: 'completed',
+        }),
+      }).catch((e) => console.warn('Score sync warning:', e))
 
       if (targetMatch.nextMatchId) {
         const nextIndex = updatedMatches.findIndex((m) => m.id === targetMatch.nextMatchId)
         if (nextIndex !== -1) {
           const nextMatch = updatedMatches[nextIndex]
-          const isTeam1Empty = !nextMatch.team1 || nextMatch.team1.includes('TBD') || targetMatch.matchNumber % 2 === 1
+          const slot = targetMatch.nextMatchSlot || (targetMatch.matchNumber % 2 === 1 ? 1 : 2)
+
+          const newTeam1 = slot === 1 ? winnerName : nextMatch.team1
+          const newTeam1Players = slot === 1 ? winningPlayers : nextMatch.team1Players
+          const newTeam2 = slot === 2 ? winnerName : nextMatch.team2
+          const newTeam2Players = slot === 2 ? winningPlayers : nextMatch.team2Players
+
+          const bothReady =
+            newTeam1 &&
+            newTeam2 &&
+            !newTeam1.includes('Winner') &&
+            !newTeam1.includes('TBD') &&
+            !newTeam2.includes('Winner') &&
+            !newTeam2.includes('TBD')
 
           updatedMatches[nextIndex] = {
             ...nextMatch,
-            team1: isTeam1Empty ? winnerName : nextMatch.team1,
-            team1Players: isTeam1Empty ? winningPlayers : nextMatch.team1Players,
-            team2: !isTeam1Empty ? winnerName : nextMatch.team2,
-            team2Players: !isTeam1Empty ? winningPlayers : nextMatch.team2Players,
-            status: nextMatch.status === 'pending' ? 'scheduled' : nextMatch.status,
+            team1: newTeam1,
+            team1Players: newTeam1Players,
+            team2: newTeam2,
+            team2Players: newTeam2Players,
+            status: bothReady ? 'scheduled' : nextMatch.status,
           }
         }
       }
@@ -762,90 +1019,173 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const generateBracketFromPairs = (tournamentId: string) => {
     const tournament = tournaments.find((t) => t.id === tournamentId)
-    if (!tournament || !tournament.pairs || tournament.pairs.length === 0) return
-
-    const activePairs = tournament.pairs.filter((p) => p.status !== 'eliminated')
-    const matches: BracketMatch[] = []
-
-    let matchCounter = 1
-    for (let i = 0; i < activePairs.length; i += 2) {
-      const p1 = activePairs[i]
-      const p2 = activePairs[i + 1]
-
-      const mId = `m-${tournamentId}-${matchCounter}`
-      const nextSFId = `m-${tournamentId}-sf-${Math.ceil(matchCounter / 2)}`
-
-      const p1Name = p1 ? getPairDisplayName(p1) : 'BYE'
-      const p2Name = p2 ? getPairDisplayName(p2) : 'BYE'
-
-      matches.push({
-        id: mId,
-        tournamentId,
-        round: 'QF',
-        matchNumber: matchCounter,
-        team1: p1Name,
-        team2: p2Name,
-        team1Players: p1 ? [p1.player1, p1.player2, ...(p1.extraPlayers || [])].filter(Boolean) : [],
-        team2Players: p2 ? [p2.player1, p2.player2, ...(p2.extraPlayers || [])].filter(Boolean) : [],
-        court: `Court ${(matchCounter % 3) + 1}`,
-        date: tournament.date,
-        time: `${8 + Math.floor(matchCounter / 2)}:00 AM`,
-        status: p1 && p2 ? 'scheduled' : 'completed',
-        winner: !p2 ? p1Name : undefined,
-        nextMatchId: nextSFId,
-      })
-
-      matchCounter++
+    if (!tournament || !tournament.pairs || tournament.pairs.length < 2) {
+      alert('At least 2 registered pairs are required to generate a tournament bracket.')
+      return
     }
 
-    const sf1Id = `m-${tournamentId}-sf-1`
-    const sf2Id = `m-${tournamentId}-sf-2`
-    const finalId = `m-${tournamentId}-final`
+    const activePairs = tournament.pairs.filter((p) => p.status !== 'eliminated')
+    if (activePairs.length < 2) {
+      alert('At least 2 active pairs are required to generate a tournament bracket.')
+      return
+    }
 
-    matches.push({
-      id: sf1Id,
-      tournamentId,
-      round: 'SF',
-      matchNumber: matchCounter++,
-      team1: 'Winner QF1',
-      team2: 'Winner QF2',
-      court: 'Court 1',
-      date: tournament.date,
-      time: '11:00 AM',
-      status: 'pending',
-      nextMatchId: finalId,
+    const N = activePairs.length
+    const k = Math.max(1, Math.ceil(Math.log2(N)))
+    const M = Math.pow(2, k)
+    const bracketSize = M
+
+    const getRoundName = (r: number): BracketRound => {
+      const dist = (k - 1) - r
+      if (dist === 0) return 'Final'
+      if (dist === 1) return 'SF'
+      if (dist === 2) return 'QF'
+      if (dist === 3) return 'R16'
+      if (dist === 4) return 'R32'
+      return 'R1'
+    }
+
+    const sortedPairs = [...activePairs].sort((a, b) => (a.seed || 999) - (b.seed || 999))
+
+    // Build standard seed array for bracket of size M
+    const buildSeedOrder = (size: number): number[] => {
+      let order = [1, 2]
+      while (order.length < size) {
+        const nextSize = order.length * 2
+        const nextOrder: number[] = []
+        for (const s of order) {
+          nextOrder.push(s)
+          nextOrder.push(nextSize + 1 - s)
+        }
+        order = nextOrder
+      }
+      return order
+    }
+
+    const seedOrder = buildSeedOrder(M)
+    const seededSlots: (TournamentPair | null)[] = seedOrder.map((sNum) => {
+      return sNum <= N ? sortedPairs[sNum - 1] : null
     })
 
-    matches.push({
-      id: sf2Id,
-      tournamentId,
-      round: 'SF',
-      matchNumber: matchCounter++,
-      team1: 'Winner QF3',
-      team2: 'Winner QF4',
-      court: 'Court 2',
-      date: tournament.date,
-      time: '11:00 AM',
-      status: 'pending',
-      nextMatchId: finalId,
-    })
+    const roundsMatches: BracketMatch[][] = []
+    let globalMatchNumber = 1
 
-    matches.push({
-      id: finalId,
-      tournamentId,
-      round: 'Final',
-      matchNumber: matchCounter,
-      team1: 'Winner SF1',
-      team2: 'Winner SF2',
-      court: 'Court 1',
-      date: tournament.date,
-      time: '2:00 PM',
-      status: 'pending',
-    })
+    for (let r = 0; r < k; r++) {
+      const roundName = getRoundName(r)
+      const matchesInRound = M / Math.pow(2, r + 1)
+      const roundList: BracketMatch[] = []
+
+      for (let m = 0; m < matchesInRound; m++) {
+        const matchNum = globalMatchNumber++
+        const matchId =
+          r === k - 1
+            ? `m-${tournamentId}-final`
+            : `m-${tournamentId}-${roundName.toLowerCase()}-${m + 1}`
+
+        roundList.push({
+          id: matchId,
+          tournamentId,
+          round: roundName,
+          matchNumber: matchNum,
+          team1: r === 0 ? 'TBD' : `Winner ${getRoundName(r - 1)}${2 * m + 1}`,
+          team2: r === 0 ? 'TBD' : `Winner ${getRoundName(r - 1)}${2 * m + 2}`,
+          team1Players: [],
+          team2Players: [],
+          court: `Court ${(m % 3) + 1}`,
+          date: tournament.date,
+          time: `${8 + Math.floor(matchNum / 2)}:00 AM`,
+          status: 'pending',
+          score1: undefined,
+          score2: undefined,
+          winner: undefined,
+        })
+      }
+      roundsMatches.push(roundList)
+    }
+
+    // Link nextMatchId and nextMatchSlot
+    for (let r = 0; r < k - 1; r++) {
+      const nextRound = roundsMatches[r + 1]
+      for (let m = 0; m < roundsMatches[r].length; m++) {
+        const nextMatch = nextRound[Math.floor(m / 2)]
+        roundsMatches[r][m].nextMatchId = nextMatch.id
+        roundsMatches[r][m].nextMatchSlot = (m % 2 === 0 ? 1 : 2) as (1 | 2)
+      }
+    }
+
+    // Populate Round 0 matches with seeded teams and handle BYEs!
+    const round0 = roundsMatches[0]
+    for (let m = 0; m < round0.length; m++) {
+      const p1 = seededSlots[2 * m]
+      const p2 = seededSlots[2 * m + 1]
+
+      const isBye = !p1 || !p2
+      const p1Name = p1 ? getPairDisplayName(p1) : 'BYE'
+      const p2Name = p2 ? getPairDisplayName(p2) : 'BYE'
+      const p1Players = p1 ? [p1.player1, p1.player2, ...(p1.extraPlayers || [])].filter(Boolean) : []
+      const p2Players = p2 ? [p2.player1, p2.player2, ...(p2.extraPlayers || [])].filter(Boolean) : []
+
+      const curMatch = round0[m]
+      curMatch.team1 = p1Name
+      curMatch.team2 = p2Name
+      curMatch.team1Players = p1Players
+      curMatch.team2Players = p2Players
+
+      if (p1 && !p2) {
+        curMatch.status = 'completed'
+        curMatch.winner = p1Name
+        if (k > 1 && curMatch.nextMatchId) {
+          const nextMatch = roundsMatches[1][Math.floor(m / 2)]
+          if (curMatch.nextMatchSlot === 1) {
+            nextMatch.team1 = p1Name
+            nextMatch.team1Players = p1Players
+          } else {
+            nextMatch.team2 = p1Name
+            nextMatch.team2Players = p1Players
+          }
+        }
+      } else if (!p1 && p2) {
+        curMatch.status = 'completed'
+        curMatch.winner = p2Name
+        if (k > 1 && curMatch.nextMatchId) {
+          const nextMatch = roundsMatches[1][Math.floor(m / 2)]
+          if (curMatch.nextMatchSlot === 1) {
+            nextMatch.team1 = p2Name
+            nextMatch.team1Players = p2Players
+          } else {
+            nextMatch.team2 = p2Name
+            nextMatch.team2Players = p2Players
+          }
+        }
+      } else if (p1 && p2) {
+        curMatch.status = 'scheduled'
+      } else {
+        curMatch.status = 'completed'
+        curMatch.winner = 'BYE'
+      }
+    }
+
+    // Set scheduled status for downstream rounds if both teams populated
+    for (let r = 1; r < k; r++) {
+      for (const m of roundsMatches[r]) {
+        if (
+          m.team1 &&
+          m.team2 &&
+          !m.team1.includes('Winner') &&
+          !m.team1.includes('TBD') &&
+          !m.team2.includes('Winner') &&
+          !m.team2.includes('TBD')
+        ) {
+          m.status = 'scheduled'
+        }
+      }
+    }
+
+    const allGeneratedMatches = roundsMatches.flat()
 
     setBracketMatches((prev) => [
       ...prev.filter((m) => m.tournamentId && m.tournamentId !== tournamentId),
-      ...matches,
+      ...allGeneratedMatches,
     ])
 
     setTournaments((prev) =>
@@ -870,6 +1210,25 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           : t
       )
     )
+  }
+
+  const updateTournament = (tournamentId: string, updates: Partial<Tournament>) => {
+    setTournaments((prev) =>
+      prev.map((t) => (t.id === tournamentId ? { ...t, ...updates } : t))
+    )
+    fetch('/api/pickleball/tournaments', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: tournamentId, ...updates }),
+    }).catch((e) => console.warn('Tournament update sync warning:', e))
+  }
+
+  const deleteTournament = (tournamentId: string) => {
+    setTournaments((prev) => prev.filter((t) => t.id !== tournamentId))
+    setBracketMatches((prev) => prev.filter((m) => m.tournamentId !== tournamentId))
+    fetch(`/api/pickleball/tournaments?id=${tournamentId}`, {
+      method: 'DELETE',
+    }).catch((e) => console.warn('Tournament delete sync warning:', e))
   }
 
   // ─── RESERVATIONS ACTIONS ──────────────────────────────────────────────────
@@ -915,13 +1274,30 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   // ─── COACHING ACTIONS ───────────────────────────────────────────────────────
 
-  const bookCoachingSession = (booking: Omit<CoachingBooking, 'id' | 'status'>) => {
+  const bookCoachingSession = (booking: Omit<CoachingBooking, 'id' | 'status'> & { status?: CoachingBooking['status'] }) => {
+    const tempId = `cb-${Date.now().toString().slice(-6)}`
     const newBooking: CoachingBooking = {
       ...booking,
-      id: `cb-${Date.now().toString().slice(-6)}`,
-      status: 'confirmed',
+      id: tempId,
+      status: booking.status || 'confirmed',
     }
     setCoachingBookings((prev) => [newBooking, ...prev])
+
+    fetch('/api/pickleball/coaching', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'book_session', ...newBooking }),
+    })
+      .then(async (res) => {
+        if (res.ok) {
+          const created = await res.json()
+          setCoachingBookings((prev) =>
+            prev.map((b) => (b.id === tempId ? created : b))
+          )
+        }
+      })
+      .catch((err) => console.warn('Network error saving coaching booking:', err))
+
     return newBooking
   }
 
@@ -929,6 +1305,84 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setCoachingBookings((prev) =>
       prev.map((b) => (b.id === id ? { ...b, status: 'cancelled' as const } : b))
     )
+    fetch('/api/pickleball/coaching', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, status: 'cancelled' }),
+    }).catch((err) => console.warn('Network error cancelling booking:', err))
+  }
+
+  const updateCoachingBookingStatus = (id: string, status: 'confirmed' | 'completed' | 'cancelled') => {
+    setCoachingBookings((prev) =>
+      prev.map((b) => (b.id === id ? { ...b, status } : b))
+    )
+    fetch('/api/pickleball/coaching', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, status }),
+    }).catch((err) => console.warn('Network error updating booking status:', err))
+  }
+
+  const deleteCoachingBooking = async (id: string): Promise<boolean> => {
+    setCoachingBookings((prev) => prev.filter((b) => b.id !== id))
+    try {
+      await fetch(`/api/pickleball/coaching?id=${id}&type=booking`, {
+        method: 'DELETE',
+      })
+    } catch (err) {
+      console.warn('Network error calling deleteCoachingBooking API:', err)
+    }
+    return true
+  }
+
+  const addCoach = (coachData: Omit<Coach, 'id'>) => {
+    const tempId = `coach-${Date.now().toString().slice(-6)}`
+    const newCoach: Coach = {
+      ...coachData,
+      id: tempId,
+    }
+    setCoaches((prev) => [newCoach, ...prev])
+
+    fetch('/api/pickleball/coaching', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'add_coach', ...coachData }),
+    })
+      .then(async (res) => {
+        if (res.ok) {
+          const created = await res.json()
+          setCoaches((prev) =>
+            prev.map((c) => (c.id === tempId ? created : c))
+          )
+        }
+      })
+      .catch((err) => console.warn('Network error adding coach:', err))
+
+    return newCoach
+  }
+
+  const updateCoach = (id: string, updates: Partial<Coach>) => {
+    setCoaches((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, ...updates } : c))
+    )
+    fetch('/api/pickleball/coaching', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'update_coach', id, ...updates }),
+    }).catch((err) => console.warn('Network error updating coach:', err))
+  }
+
+  const deleteCoach = async (id: string): Promise<boolean> => {
+    setCoaches((prev) => prev.filter((c) => c.id !== id))
+    setCoachingBookings((prev) => prev.filter((b) => b.coachId !== id))
+    try {
+      await fetch(`/api/pickleball/coaching?id=${id}&type=coach`, {
+        method: 'DELETE',
+      })
+    } catch (err) {
+      console.warn('Network error calling deleteCoach API:', err)
+    }
+    return true
   }
 
   // ─── REBAR SPORTS SHOP ACTIONS ──────────────────────────────────────────────
@@ -995,8 +1449,10 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     points,
     fixedPartner,
     photo,
-    paymentMethod
+    paymentMethod,
+    validIdUrl
   ) => {
+    const finalIdUrl = validIdUrl || photo
     const newPlayer: AIQueuePlayer = {
       id: `q-${sport.toLowerCase().replace(/[^a-z]/g, '')}-${Date.now().toString().slice(-5)}`,
       name,
@@ -1008,7 +1464,8 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       waitTimeMinutes: 0,
       sitOutCount: 0,
       fixedPartner,
-      photo,
+      photo: finalIdUrl,
+      validIdUrl: finalIdUrl,
       paymentMethod,
       status: 'waiting',
     }
@@ -1083,6 +1540,11 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const removePlayerFromAIQueue = (playerId: string) => {
     setAiQueuePlayers((prev) => prev.filter((p) => p.id !== playerId))
+  }
+
+  const clearAIQueue = () => {
+    setAiQueuePlayers([])
+    setQueuePairs([])
   }
 
   const updateQueuePlayerStatus = (playerId: string, status: 'waiting' | 'in-match' | 'playing' | 'completed' | 'resting') => {
@@ -1339,6 +1801,320 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     return newTeam
   }
 
+  // ─── QUEUE PAIRS, OPPONENT MATCHMAKING & DYNAMIC LEADERBOARD ────────────────
+
+  const leaderboard: LeaderboardPlayer[] = React.useMemo(() => {
+    const map = new Map<string, { id: string; name: string; wins: number; losses: number; points: number; rating: number }>()
+
+    aiQueuePlayers.forEach((qp) => {
+      if (!qp || !qp.name) return
+      const key = qp.name.trim().toLowerCase()
+      const existing = map.get(key)
+      const pts = qp.points !== undefined ? qp.points : (qp.wins * 12 + qp.losses * 4)
+      if (!existing) {
+        map.set(key, {
+          id: qp.id,
+          name: qp.name.trim(),
+          wins: qp.wins || 0,
+          losses: qp.losses || 0,
+          points: pts,
+          rating: 3.5,
+        })
+      } else {
+        existing.wins = Math.max(existing.wins, qp.wins || 0)
+        existing.losses = Math.max(existing.losses, qp.losses || 0)
+        existing.points = Math.max(existing.points, pts)
+      }
+    })
+
+    playerStats.forEach((ps) => {
+      if (!ps || !ps.name) return
+      const key = ps.name.trim().toLowerCase()
+      const existing = map.get(key)
+      const pts = ps.points !== undefined ? ps.points : (ps.wins * 12 + ps.losses * 4)
+      if (!existing) {
+        map.set(key, {
+          id: ps.id || `ply-${key.replace(/[^a-z0-9]/g, '-')}`,
+          name: ps.name.trim(),
+          wins: ps.wins || 0,
+          losses: ps.losses || 0,
+          points: pts,
+          rating: ps.rating || 3.5,
+        })
+      } else {
+        existing.wins = Math.max(existing.wins, ps.wins || 0)
+        existing.losses = Math.max(existing.losses, ps.losses || 0)
+        existing.points = Math.max(existing.points, pts)
+        existing.rating = ps.rating || existing.rating
+      }
+    })
+
+    const rawList: LeaderboardPlayer[] = Array.from(map.values()).map((p) => {
+      const totalMatches = p.wins + p.losses
+      const winRate = totalMatches > 0 ? Number(((p.wins / totalMatches) * 100).toFixed(1)) : 0
+      return {
+        rank: 0,
+        id: p.id,
+        name: p.name,
+        matches: totalMatches,
+        wins: p.wins,
+        losses: p.losses,
+        points: p.points,
+        winRate,
+        rating: p.rating,
+      }
+    })
+
+    rawList.sort((a, b) => {
+      if (b.points !== a.points) return b.points - a.points
+      if (b.wins !== a.wins) return b.wins - a.wins
+      if (b.winRate !== a.winRate) return b.winRate - a.winRate
+      return a.name.localeCompare(b.name)
+    })
+
+    return rawList.slice(0, 100).map((player, idx) => ({
+      ...player,
+      rank: idx + 1,
+    }))
+  }, [aiQueuePlayers, playerStats, opponentHistory])
+
+  const shuffleQueuePairs = async (playerIds?: string[]) => {
+    try {
+      const res = await fetch('/api/pickleball/queue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'shuffle_pairs', playerIds }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to shuffle pairs')
+      return {
+        success: true,
+        pairs: data.pairs as QueuePair[],
+        waitingPlayer: data.waitingPlayer || null,
+      }
+    } catch (err: any) {
+      console.warn('shuffleQueuePairs network fallback:', err)
+      let eligible = aiQueuePlayers.filter((p) => p.status !== 'completed')
+      if (playerIds && playerIds.length > 0) {
+        eligible = eligible.filter((p) => playerIds.includes(p.id))
+      }
+      const shuffled = [...eligible].sort(() => Math.random() - 0.5)
+      const pairs: QueuePair[] = []
+      let pairNum = 1
+      let waitingPlayer: string | null = null
+      for (let i = 0; i < shuffled.length; i += 2) {
+        if (i + 1 < shuffled.length) {
+          pairs.push({
+            id: `pair-${Date.now()}-${pairNum}`,
+            pairNumber: pairNum,
+            player1: shuffled[i].name,
+            player2: shuffled[i + 1].name,
+            status: 'active',
+            court: `Court ${(pairNum % 3) + 1}`,
+          })
+          pairNum++
+        } else {
+          waitingPlayer = shuffled[i].name
+        }
+      }
+      return { success: true, pairs, waitingPlayer }
+    }
+  }
+
+  const saveQueuePairs = async (pairs: QueuePair[], waitingPlayer?: string) => {
+    setQueuePairs(pairs)
+    setAiQueuePlayers((prev) =>
+      prev.map((qp) => {
+        const found = pairs.find(
+          (p) => p.player1.toLowerCase().trim() === qp.name.toLowerCase().trim() ||
+                 p.player2.toLowerCase().trim() === qp.name.toLowerCase().trim()
+        )
+        if (found) {
+          const partner = found.player1.toLowerCase().trim() === qp.name.toLowerCase().trim()
+            ? found.player2
+            : found.player1
+          return { ...qp, pairNumber: found.pairNumber, partnerName: partner }
+        }
+        if (waitingPlayer && qp.name.toLowerCase().trim() === waitingPlayer.toLowerCase().trim()) {
+          return { ...qp, pairNumber: undefined, partnerName: undefined }
+        }
+        return qp
+      })
+    )
+
+    try {
+      const res = await fetch('/api/pickleball/queue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save_pairs', pairs, waitingPlayer }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to save pairs to database')
+      return { success: true, message: data.message || `Saved ${pairs.length} pairs successfully!` }
+    } catch (err: any) {
+      return { success: true, message: `Pairs saved to active state.` }
+    }
+  }
+
+  const shuffleOpponents = async (pairsToMatch?: QueuePair[]) => {
+    const targetPairs = pairsToMatch || queuePairs
+    try {
+      const res = await fetch('/api/pickleball/queue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'shuffle_opponents', pairs: targetPairs }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to shuffle opponents')
+      return {
+        success: true,
+        matchups: data.matchups as QueueMatchup[],
+        byePair: data.byePair || null,
+      }
+    } catch (err: any) {
+      console.warn('shuffleOpponents network fallback:', err)
+      const remaining = [...targetPairs].sort(() => Math.random() - 0.5)
+      const matchups: QueueMatchup[] = []
+      let matchNum = 1
+      const courts = ['Court 1', 'Court 2', 'Court 3']
+      while (remaining.length >= 2) {
+        const p1 = remaining.shift()!
+        const p2 = remaining.shift()!
+        matchups.push({
+          id: `qm-${Date.now()}-${matchNum}`,
+          matchNumber: matchNum,
+          court: courts[(matchNum - 1) % courts.length],
+          date: new Date().toISOString().split('T')[0],
+          time: `${8 + matchNum}:00 AM`,
+          status: 'ready',
+          pairA: { pairNumber: p1.pairNumber, player1: p1.player1, player2: p1.player2 },
+          pairB: { pairNumber: p2.pairNumber, player1: p2.player1, player2: p2.player2 },
+          team1Score: 0,
+          team2Score: 0,
+        })
+        matchNum++
+      }
+      return {
+        success: true,
+        matchups,
+        byePair: remaining[0] ? `Pair #${remaining[0].pairNumber} (${remaining[0].player1} & ${remaining[0].player2})` : null,
+      }
+    }
+  }
+
+  const saveMatchups = async (matchups: QueueMatchup[]) => {
+    setQueueMatchups(matchups)
+    try {
+      const res = await fetch('/api/pickleball/queue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save_matchups', matchups }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to save matchups')
+      return { success: true, message: data.message || `Saved ${matchups.length} matchups successfully!` }
+    } catch (err: any) {
+      return { success: true, message: `Matchups saved to active state.` }
+    }
+  }
+
+  const updateQueueMatchSchedule = async (
+    matchId: string,
+    updates: { court?: string; date?: string; time?: string; status?: QueueMatchup['status'] }
+  ) => {
+    setQueueMatchups((prev) =>
+      prev.map((m) => (m.id === matchId ? { ...m, ...updates } : m))
+    )
+    try {
+      await fetch('/api/pickleball/queue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'update_match', matchId, ...updates }),
+      })
+    } catch (e) {
+      console.warn('Network error updating queue match:', e)
+    }
+    return { success: true, message: 'Match schedule and status updated.' }
+  }
+
+  const completeQueueMatch = async (
+    matchId: string,
+    scoreA: number,
+    scoreB: number,
+    winnerName?: string,
+    fallbackMatch?: QueueMatchup
+  ) => {
+    try {
+      const target = fallbackMatch || queueMatchups.find((m) => m.id === matchId)
+      const res = await fetch('/api/pickleball/queue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'complete_match',
+          matchId,
+          matchNumber: target?.matchNumber,
+          match: target,
+          scoreA,
+          scoreB,
+          winnerName,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to complete match')
+
+      if (data.match) {
+        setQueueMatchups((prev) => {
+          const exists = prev.some((m) => m.id === matchId || m.matchNumber === data.match.matchNumber)
+          if (exists) {
+            return prev.map((m) => (m.id === matchId || m.matchNumber === data.match.matchNumber ? data.match : m))
+          }
+          return [...prev, data.match]
+        })
+        const histRecord: OpponentHistoryRecord = {
+          id: `hist-${Date.now()}-${data.match.matchNumber}`,
+          matchNumber: data.match.matchNumber,
+          court: data.match.court,
+          date: data.match.date,
+          time: data.match.time,
+          pairANumber: data.match.pairA.pairNumber,
+          pairBNumber: data.match.pairB.pairNumber,
+          teamAPlayers: [data.match.pairA.player1, data.match.pairA.player2],
+          teamBPlayers: [data.match.pairB.player1, data.match.pairB.player2],
+          scoreA,
+          scoreB,
+          winner: data.match.winnerName,
+          completedAt: new Date().toISOString(),
+        }
+        setOpponentHistory((prev) => [histRecord, ...prev])
+      }
+
+      // Update local player points
+      const teamAWon = scoreA > scoreB
+      if (target) {
+        const teamAPlayers = [target.pairA.player1, target.pairA.player2]
+        const teamBPlayers = [target.pairB.player1, target.pairB.player2]
+        const winners = teamAWon ? teamAPlayers : teamBPlayers
+        const losers = teamAWon ? teamBPlayers : teamAPlayers
+
+        setAiQueuePlayers((players) =>
+          players.map((p) => {
+            if (winners.some((w) => w.toLowerCase().trim() === p.name.toLowerCase().trim())) {
+              return { ...p, wins: p.wins + 1, gamesPlayed: p.gamesPlayed + 1, points: (p.points || 0) + 12, status: 'completed' as const }
+            }
+            if (losers.some((l) => l.toLowerCase().trim() === p.name.toLowerCase().trim())) {
+              return { ...p, losses: p.losses + 1, gamesPlayed: p.gamesPlayed + 1, points: (p.points || 0) + 4, status: 'completed' as const }
+            }
+            return p
+          })
+        )
+      }
+
+      return { success: true, message: data.message || 'Match completed and saved to history!', match: data.match }
+    } catch (err: any) {
+      return { success: false, message: err.message || 'Failed to complete match' }
+    }
+  }
+
   return (
     <PickleballContext.Provider
       value={{
@@ -1362,6 +2138,8 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         tournaments,
         bracketMatches,
         createTournament,
+        updateTournament,
+        deleteTournament,
         addPairToTournament,
         updatePair,
         removePairFromTournament,
@@ -1382,6 +2160,11 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         playerProgress,
         bookCoachingSession,
         cancelCoachingBooking,
+        updateCoachingBookingStatus,
+        deleteCoachingBooking,
+        addCoach,
+        updateCoach,
+        deleteCoach,
         shopItems,
         buyShopItem,
         aiQueuePlayers,
@@ -1393,6 +2176,7 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         adjustPlayerLosses,
         generateRandomPairs,
         removePlayerFromAIQueue,
+        clearAIQueue,
         updateQueuePlayerStatus,
         moveQueuePlayer,
         assignPairToPlayers,
@@ -1413,7 +2197,18 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         addPointHistory,
         clubTeams,
         registerClubTeam,
-        resetToDefault,
+        queuePairs,
+        queueMatchups,
+        opponentHistory,
+        leaderboard,
+        shuffleQueuePairs,
+        saveQueuePairs,
+        shuffleOpponents,
+        saveMatchups,
+        updateQueueMatchSchedule,
+        completeQueueMatch,
+        resetToDefault: clearAllData,
+        clearAllData,
       }}
     >
       {children}

@@ -3,8 +3,8 @@
 import React, { useState } from 'react'
 import Link from 'next/link'
 import { usePickleball } from '@/context/PickleballContext'
-import { Paddle, PaddleStatus, PaddleType, PaddleCondition } from '@/lib/data'
-import { Disc, Plus, Edit, Trash2, CheckCircle, AlertTriangle, ArrowLeft, RefreshCw } from 'lucide-react'
+import { Paddle, PaddleRental, PaddleStatus, PaddleType, PaddleCondition } from '@/lib/data'
+import { Disc, Plus, Edit, Trash2, CheckCircle, AlertTriangle, ArrowLeft, RefreshCw, ExternalLink, ShieldCheck, Loader2 } from 'lucide-react'
 
 export default function AdminPaddleManagementPage() {
   const {
@@ -20,6 +20,8 @@ export default function AdminPaddleManagementPage() {
   const [activeTab, setActiveTab] = useState<'inventory' | 'rentals' | 'maintenance'>('inventory')
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [editingPaddle, setEditingPaddle] = useState<Paddle | null>(null)
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
+  const [returningRentalId, setReturningRentalId] = useState<string | null>(null)
 
   // Form State
   const [name, setName] = useState('')
@@ -77,6 +79,10 @@ export default function AdminPaddleManagementPage() {
         availability,
         notes,
       })
+      setFeedback({
+        type: 'success',
+        message: `Paddle "${name}" updated successfully! Changes immediately synced to database and live user display.`,
+      })
     } else {
       addPaddle({
         name,
@@ -91,9 +97,53 @@ export default function AdminPaddleManagementPage() {
         condition,
         notes,
       })
+      setFeedback({
+        type: 'success',
+        message: `New paddle "${name}" added to catalog! Immediately visible on user display and booking options.`,
+      })
     }
 
     setIsAddModalOpen(false)
+  }
+
+  const handleDeletePaddle = (paddle: Paddle) => {
+    if (confirm(`Are you sure you want to delete "${paddle.name}"? This will permanently remove it from database and user display.`)) {
+      deletePaddle(paddle.id)
+      setFeedback({
+        type: 'success',
+        message: `Paddle "${paddle.name}" deleted from inventory and user display.`,
+      })
+    }
+  }
+
+  const handleReturnRental = async (rental: PaddleRental) => {
+    if (returningRentalId) return
+    setReturningRentalId(rental.id)
+    try {
+      await returnPaddleRental(rental.id)
+      setFeedback({
+        type: 'success',
+        message: `Rental #${rental.id} (${rental.paddleName} · ${rental.renterName}) marked as Returned! Stock quantity restored on user display.`,
+      })
+    } catch (err: any) {
+      setFeedback({
+        type: 'error',
+        message: `Failed to return rental #${rental.id}: ${err.message || 'Unknown error'}`,
+      })
+    } finally {
+      setReturningRentalId(null)
+    }
+  }
+
+  const handleRestoreFromMaintenance = (paddle: Paddle) => {
+    updatePaddle(paddle.id, {
+      availability: 'Available',
+      quantityAvailable: paddle.totalQuantity,
+    })
+    setFeedback({
+      type: 'success',
+      message: `Paddle "${paddle.name}" restored to Available with ${paddle.totalQuantity} units in stock. Live on user display!`,
+    })
   }
 
   const getStatusBadge = (status: PaddleStatus) => {
@@ -124,20 +174,44 @@ export default function AdminPaddleManagementPage() {
           </Link>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <p className="text-xs uppercase tracking-[0.18em] text-[#E1A728]">Inventory & Equipment</p>
-              <h1 className="mt-1 font-serif text-4xl text-[#1E5336]">Admin Paddle Management</h1>
+              <p className="text-xs uppercase tracking-[0.18em] text-[#E1A728]">Pro Shop & Equipment</p>
+              <h1 className="mt-1 font-serif text-4xl text-[#1E5336]">Shop Paddle Rental Management</h1>
+              <p className="mt-1 text-xs text-[#6B756B]">
+                Changes made here immediately synchronize to the public Shop & Paddle Rental display, Court Booking, and Open Play pages.
+              </p>
             </div>
-            <button
-              onClick={handleOpenAdd}
-              className="inline-flex items-center justify-center gap-2 bg-[#1E5336] text-[#FDFBF7] px-4 py-2.5 text-xs font-bold uppercase tracking-wider hover:bg-[#153b26] transition shadow-sm"
-            >
-              <Plus size={16} /> Add New Paddle
-            </button>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/pickleball/shop?tab=rentals"
+                target="_blank"
+                className="inline-flex items-center gap-1.5 border border-[#1E5336] text-[#1E5336] px-3.5 py-2.5 text-xs font-bold uppercase tracking-wider hover:bg-[#1E5336] hover:text-white transition shadow-sm bg-white"
+              >
+                <span>View User Display</span>
+                <ExternalLink size={13} />
+              </Link>
+              <button
+                onClick={handleOpenAdd}
+                className="inline-flex items-center justify-center gap-2 bg-[#1E5336] text-[#FDFBF7] px-4 py-2.5 text-xs font-bold uppercase tracking-wider hover:bg-[#153b26] transition shadow-sm"
+              >
+                <Plus size={16} /> Add New Paddle
+              </button>
+            </div>
           </div>
         </div>
       </section>
 
       <div className="mx-auto max-w-7xl px-6 py-8">
+        {feedback && (
+          <div className={`mb-6 flex items-center justify-between rounded p-3.5 text-xs font-semibold ${
+            feedback.type === 'success' ? 'bg-emerald-50 text-emerald-900 border border-emerald-200' : 'bg-rose-50 text-rose-900 border border-rose-200'
+          }`}>
+            <div className="flex items-center gap-2">
+              {feedback.type === 'success' ? <CheckCircle size={16} className="text-emerald-700 shrink-0" /> : <AlertTriangle size={16} className="text-rose-700 shrink-0" />}
+              <span>{feedback.message}</span>
+            </div>
+            <button onClick={() => setFeedback(null)} className="font-bold text-gray-500 hover:text-black ml-4">✕</button>
+          </div>
+        )}
         {/* Navigation Tabs */}
         <div className="mb-6 flex flex-wrap gap-2">
           {[
@@ -203,11 +277,18 @@ export default function AdminPaddleManagementPage() {
                       <td className="p-3 text-center">
                         <select
                           value={paddle.availability}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const newStatus = e.target.value as PaddleStatus
+                            const newQty = newStatus === 'Available' ? paddle.totalQuantity : 0
                             updatePaddle(paddle.id, {
-                              availability: e.target.value as PaddleStatus,
+                              availability: newStatus,
+                              quantityAvailable: newQty,
                             })
-                          }
+                            setFeedback({
+                              type: 'success',
+                              message: `"${paddle.name}" status changed to "${newStatus}" (Stock: ${newQty}/${paddle.totalQuantity}). Instantly synced to user display!`,
+                            })
+                          }}
                           className={`px-2 py-1 text-[10px] font-bold uppercase border rounded cursor-pointer ${getStatusBadge(paddle.availability)}`}
                         >
                           <option value="Available">Available</option>
@@ -228,7 +309,7 @@ export default function AdminPaddleManagementPage() {
                             <Edit size={14} />
                           </button>
                           <button
-                            onClick={() => deletePaddle(paddle.id)}
+                            onClick={() => handleDeletePaddle(paddle)}
                             className="p-1.5 border border-rose-200 text-rose-600 hover:bg-rose-600 hover:text-white rounded transition"
                             title="Delete Paddle"
                           >
@@ -301,13 +382,28 @@ export default function AdminPaddleManagementPage() {
                       <td className="p-3 text-right">
                         {rental.status !== 'Returned' ? (
                           <button
-                            onClick={() => returnPaddleRental(rental.id)}
-                            className="bg-[#1E5336] text-white px-3 py-1 text-[10px] font-bold uppercase tracking-wider hover:bg-[#153b26] transition rounded"
+                            type="button"
+                            disabled={returningRentalId === rental.id}
+                            onClick={() => handleReturnRental(rental)}
+                            className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded transition ${
+                              returningRentalId === rental.id
+                                ? 'bg-[#1E5336]/60 text-white cursor-not-allowed'
+                                : 'bg-[#1E5336] text-white hover:bg-[#153b26] active:scale-95'
+                            }`}
                           >
-                            Mark Returned
+                            {returningRentalId === rental.id ? (
+                              <>
+                                <Loader2 size={12} className="animate-spin" />
+                                <span>Returning…</span>
+                              </>
+                            ) : (
+                              <span>Mark Returned</span>
+                            )}
                           </button>
                         ) : (
-                          <span className="text-[10px] text-emerald-700 font-bold uppercase">Returned ✓</span>
+                          <span className="inline-flex items-center gap-1 text-[10px] text-emerald-700 font-bold uppercase">
+                            <CheckCircle size={12} /> Returned ✓
+                          </span>
                         )}
                       </td>
                     </tr>
@@ -345,12 +441,7 @@ export default function AdminPaddleManagementPage() {
                       </div>
                     </div>
                     <button
-                      onClick={() =>
-                        updatePaddle(paddle.id, {
-                          availability: 'Available',
-                          quantityAvailable: paddle.totalQuantity,
-                        })
-                      }
+                      onClick={() => handleRestoreFromMaintenance(paddle)}
                       className="bg-[#1E5336] text-white px-4 py-2 text-xs font-bold uppercase tracking-wider hover:bg-[#153b26] transition shrink-0"
                     >
                       Restore to Available

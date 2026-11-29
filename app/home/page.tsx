@@ -6,7 +6,7 @@ import Hero from '@/components/Hero'
 import CheckBooking from '@/components/CheckBooking'
 import Facilities from '@/components/Facilities'
 import PoolHouse from '@/components/PoolHouse'
-import Queue from '@/components/Queue'
+import LocationMaps from '@/components/LocationMaps'
 import CTA from '@/components/CTA'
 import Footer from '@/components/Footer'
 import HomeSkeleton from '@/components/home/HomeSkeleton'
@@ -73,7 +73,7 @@ export default function Page() {
           <CheckBooking />
           <Facilities />
           <PoolHouse />
-          <Queue />
+          <LocationMaps />
           <CTA />
           <Footer />
         </>

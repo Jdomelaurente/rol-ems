@@ -5,6 +5,7 @@ export type BadmintonCourt = {
   name: string
   detail: string
   price: number
+  capacity?: number
   active: boolean
 }
 

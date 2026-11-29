@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   LayoutDashboard,
   Volleyball,
@@ -20,6 +20,10 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
+  FileText,
+  ShieldCheck,
+  Shield,
+  UserCheck,
 } from 'lucide-react'
 
 interface NavItem {
@@ -35,7 +39,7 @@ interface NavGroup {
   items: NavItem[]
 }
 
-const navGroups: NavGroup[] = [
+const allNavGroups: NavGroup[] = [
   {
     key: 'cottage',
     label: 'Cottage & Event',
@@ -52,10 +56,15 @@ const navGroups: NavGroup[] = [
     items: [
       { href: '/admin/courts', label: 'Court Schedule' },
       { href: '/admin/reservations', label: 'Reservations' },
-      { href: '/admin/open-play', label: 'Open Play' },
+      { href: '/admin/open-play', label: 'Open Play (Court Availability)' },
+      { href: '/admin/queue', label: 'Pickleball Queue' },
+      { href: '/admin/matches', label: 'Match & Scoring' },
       { href: '/admin/roulette', label: 'Roulette Pairing' },
-      { href: '/admin/paddles', label: 'Paddle Rental' },
+      { href: '/admin/paddles', label: 'Shop Paddle Rental' },
       { href: '/admin/tournaments', label: 'Tournaments' },
+      { href: '/admin/coaching', label: 'Coaching & Lessons' },
+      { href: '/admin/players', label: 'Player Management' },
+      { href: '/admin/reports', label: 'Reports & Transactions' },
     ],
   },
   {
@@ -68,10 +77,13 @@ const navGroups: NavGroup[] = [
     ],
   },
   {
-    key: 'other',
-    label: 'Other',
-    icon: LayoutGrid,
-    items: [{ href: '/admin/site', label: 'Site Content' }],
+    key: 'system',
+    label: 'System & Team',
+    icon: ShieldCheck,
+    items: [
+      { href: '/admin/users', label: 'Admin & Staff Roles' },
+      { href: '/admin/site', label: 'Site Content' },
+    ],
   },
 ]
 
@@ -116,8 +128,44 @@ export default function AdminSidebar({
   const router = useRouter()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ pickleball: true })
+  const [currentUser, setCurrentUser] = useState<{ username: string; role: string } | null>(null)
 
+  useEffect(() => {
+    let mounted = true
+    fetch('/api/admin/me')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (mounted && data?.username) {
+          setCurrentUser(data)
+        }
+      })
+      .catch(() => {})
+
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  const role = currentUser?.role || 'super_admin'
+
+  // Filter groups according to role
+  const visibleGroups = allNavGroups.filter((g) => {
+    if (role === 'super_admin') return true
+    if (role === 'pickleball_admin' || role === 'pickleball_staff') {
+      return g.key === 'pickleball' || (role === 'pickleball_admin' && g.key === 'system')
+    }
+    return true
+  })
+
+  const activeGroupKey = visibleGroups.find((g) =>
+    g.items.some((item) => !item.comingSoon && isItemActive(pathname, item.href))
+  )?.key
+
+  useEffect(() => {
+    if (!activeGroupKey) return
+    setOpenGroups((prev) => ({ ...prev, [activeGroupKey]: true }))
+  }, [activeGroupKey])
   const toggleGroup = (key: string) =>
     setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }))
 
@@ -164,7 +212,12 @@ export default function AdminSidebar({
           <>
             <div>
               <BrandMark />
-              <p className="mt-1 text-[9px] uppercase tracking-[0.2em] text-[#E1A728]">Admin Panel</p>
+              <div className="mt-1 flex items-center gap-1.5">
+                <span className="text-[9px] uppercase tracking-[0.2em] text-[#E1A728] font-bold">
+                  {role === 'super_admin' ? 'Super Admin' : role === 'pickleball_admin' ? 'Pickleball Admin' : 'Staff'}
+                </span>
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
+              </div>
             </div>
             <button
               onClick={onToggle}
@@ -196,7 +249,7 @@ export default function AdminSidebar({
         </Link>
 
         <div className="mt-2 space-y-0.5">
-          {navGroups.map((group) => {
+          {visibleGroups.map((group) => {
             const groupActive = group.items.some(
               (item) => !item.comingSoon && isItemActive(pathname, item.href)
             )
@@ -265,6 +318,14 @@ export default function AdminSidebar({
       </nav>
 
       <div className="border-t border-[#222222]/10 p-3">
+        {!collapsed && currentUser && (
+          <div className="mb-2 px-3 py-1 text-[10px] text-[#6B756B]">
+            <span className="block font-bold text-[#222222] truncate">{currentUser.username}</span>
+            <span className="text-[9px] uppercase tracking-wider text-[#1E5336]">
+              {role === 'owner' || role === 'super_admin' ? 'Owner / Super Admin' : role === 'pickleball_admin' ? 'Pickleball Super Admin' : 'Pickleball Staff'}
+            </span>
+          </div>
+        )}
         <button
           onClick={handleLogout}
           disabled={signingOut}
