@@ -15,7 +15,7 @@ import ManageBookingModal from '@/components/pickleball/ManageBookingModal'
 import {
   CalendarDays, Clock, ChevronLeft, ChevronRight, Check, ArrowRight, ArrowLeft,
   Loader2, Sparkles, CheckCircle2, AlertCircle, Calendar, Users, Layers,
-  ShieldCheck, HelpCircle, Eye
+  ShieldCheck, HelpCircle, Eye, Upload, CreditCard
 } from 'lucide-react'
 
 import {
@@ -139,6 +139,65 @@ function BookingContent() {
   const [confirmedRef, setConfirmedRef] = useState('')
   const [consent, setConsent] = useState(false)
 
+  // Mandatory Payment Receipt Upload State
+  const [paymentReceiptUrl, setPaymentReceiptUrl] = useState('')
+  const [paymentReceiptPreview, setPaymentReceiptPreview] = useState('')
+  const [isUploadingReceipt, setIsUploadingReceipt] = useState(false)
+  const [receiptUploadError, setReceiptUploadError] = useState('')
+  const [receiptFileName, setReceiptFileName] = useState('')
+
+  const handleReceiptUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setReceiptUploadError('')
+
+    const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
+    if (!allowed.includes(file.type.toLowerCase())) {
+      setReceiptUploadError('Invalid format. Please upload a clear photo or screenshot in JPG, JPEG, PNG, or WebP format.')
+      return
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setReceiptUploadError('File size exceeds 5MB limit. Please upload a smaller image.')
+      return
+    }
+
+    const reader = new FileReader()
+    reader.onloadend = () => setPaymentReceiptPreview(reader.result as string)
+    reader.readAsDataURL(file)
+
+    setReceiptFileName(file.name)
+    setIsUploadingReceipt(true)
+
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+
+      const res = await fetch('/api/pickleball/upload-receipt', {
+        method: 'POST',
+        body: formData,
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to upload payment receipt.')
+      }
+      setPaymentReceiptUrl(data.url)
+    } catch (err: any) {
+      setReceiptUploadError(err.message || 'Error uploading receipt image. Please try again.')
+      setPaymentReceiptUrl('')
+      setPaymentReceiptPreview('')
+    } finally {
+      setIsUploadingReceipt(false)
+    }
+  }
+
+  const handleRemoveReceipt = () => {
+    setPaymentReceiptUrl('')
+    setPaymentReceiptPreview('')
+    setReceiptFileName('')
+    setReceiptUploadError('')
+  }
+
   // Paddle Rental Option
   const [addPaddle, setAddPaddle] = useState(false)
   const [selectedPaddleId, setSelectedPaddleId] = useState('')
@@ -221,7 +280,12 @@ function BookingContent() {
   const emailRequired = payment === 'Online Payment'
   const hasUsableEmail = email.trim().length > 0 && emailValid
   const canProceedDetails =
-    name.trim().length > 1 && contact.trim().length > 6 && emailValid && (!emailRequired || hasUsableEmail)
+    name.trim().length > 1 &&
+    contact.trim().length > 6 &&
+    emailValid &&
+    (!emailRequired || hasUsableEmail) &&
+    !!paymentReceiptUrl &&
+    !isUploadingReceipt
   const canConfirm = consent && !paying && (!emailRequired || hasUsableEmail)
   const currentIndex = steps.findIndex((s) => s.key === step)
 
@@ -257,6 +321,8 @@ function BookingContent() {
       name,
       contact,
       email,
+      validIdUrl: paymentReceiptUrl,
+      paymentReceiptUrl,
       amount: total,
       payment: payment === 'Pay at Counter' ? 'cash' : 'online',
     })
@@ -287,6 +353,10 @@ function BookingContent() {
     addReservation({
       bookingId: record.reference,
       customerName: name,
+      customerPhone: contact,
+      customerEmail: email,
+      validIdUrl: paymentReceiptUrl,
+      paymentReceiptUrl,
       court: selectedCourt?.name || 'Court 1',
       date,
       time: startTime,
@@ -348,6 +418,7 @@ function BookingContent() {
             hours: durationHours,
             email,
             facility: facilityKey,
+            paymentReceiptUrl,
             addOns: addPaddle && selectedPaddle ? `Paddle rental: ${selectedPaddle.name}` : undefined,
           },
           cancelUrl: '/pickleball/booking',
@@ -378,6 +449,7 @@ function BookingContent() {
     setAddPaddle(false)
     setSelectedPaddleId('')
     setPayment('Online Payment')
+    handleRemoveReceipt()
   }
 
   return (
@@ -811,6 +883,107 @@ function BookingContent() {
                 </span>
               </div>
 
+              {/* Mandatory Payment Receipt Upload */}
+              <div className="rounded-lg border-2 border-[#1E5336]/30 bg-emerald-50/40 p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <CreditCard size={18} className="text-[#1E5336]" />
+                    <label className="text-xs font-bold uppercase tracking-wider text-[#1E5336]">
+                      Upload Payment Receipt *
+                    </label>
+                  </div>
+                  <span className="rounded bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-rose-700">
+                    Strictly Required
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#6B756B]">
+                  Upload a clear screenshot or photo of your payment receipt (GCash confirmation, Maya transfer, or bank deposit slip). This is mandatory to complete your court booking.
+                </p>
+
+                {receiptUploadError && (
+                  <div className="flex items-center gap-2 rounded border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-700">
+                    <AlertCircle size={14} className="shrink-0" />
+                    <span>{receiptUploadError}</span>
+                  </div>
+                )}
+
+                {paymentReceiptPreview || paymentReceiptUrl ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#1E5336]/30 bg-white p-3">
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={paymentReceiptPreview || paymentReceiptUrl}
+                        alt="Uploaded Payment Receipt Preview"
+                        className="h-16 w-24 rounded border border-[#222222]/20 object-cover shadow-xs"
+                      />
+                      <div>
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-[#1E5336]">
+                          <CheckCircle2 size={14} className="text-emerald-600" />
+                          <span>Payment Receipt Attached</span>
+                        </div>
+                        {receiptFileName && (
+                          <p className="max-w-[200px] truncate text-[11px] text-[#6B756B]">{receiptFileName}</p>
+                        )}
+                        <span className="rounded bg-emerald-100/70 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700">
+                          Ready for payment verification
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <label className="cursor-pointer rounded bg-[#1E5336] px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-white transition hover:bg-[#153d27]">
+                        Replace Receipt
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/jpg,image/png,image/webp"
+                          onChange={handleReceiptUpload}
+                          disabled={isUploadingReceipt}
+                          className="hidden"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={handleRemoveReceipt}
+                        disabled={isUploadingReceipt}
+                        className="rounded border border-rose-300 bg-white px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-rose-700 transition hover:bg-rose-50"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-md border-2 border-dashed border-[#1E5336]/40 bg-white p-6 text-center transition hover:border-[#1E5336]">
+                    {isUploadingReceipt ? (
+                      <div className="flex flex-col items-center justify-center gap-2 py-2">
+                        <Loader2 size={24} className="animate-spin text-[#1E5336]" />
+                        <span className="text-xs font-bold text-[#1E5336]">Uploading payment receipt...</span>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center gap-2">
+                        <Upload size={24} className="text-[#1E5336]" />
+                        <div>
+                          <p className="text-xs font-bold text-[#222222]">
+                            Click to upload payment receipt screenshot or photo
+                          </p>
+                          <p className="text-[10px] text-[#6B756B]">
+                            Supports JPG, JPEG, PNG, or WebP (Max 5MB)
+                          </p>
+                        </div>
+                        <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[#1E5336] px-4 py-2 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-[#153d27]">
+                          <Upload size={14} />
+                          <span>Upload Payment Receipt</span>
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/jpg,image/png,image/webp"
+                            onChange={handleReceiptUpload}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
               {/* Number of Players */}
               <div>
                 <label className="block text-[10px] uppercase tracking-[0.14em] text-[#6B756B] mb-1">
@@ -891,24 +1064,40 @@ function BookingContent() {
             </div>
 
             {/* Navigation Buttons */}
-            <div className="mt-8 flex justify-between border-t border-[#222222]/10 pt-4">
-              <button
-                type="button"
-                onClick={goBack}
-                className="flex items-center gap-1.5 rounded-none border border-[#222222]/20 px-4 py-2.5 text-[10px] uppercase tracking-[0.16em] text-[#6B756B] hover:text-black bg-white"
-              >
-                <ArrowLeft size={14} /> Back to Schedule
-              </button>
+            <div className="mt-8 border-t border-[#222222]/10 pt-4">
+              {!canProceedDetails && (
+                <div className="mb-3 flex items-center justify-end gap-1.5 rounded border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-800">
+                  <AlertCircle size={13} className="shrink-0 text-amber-600" />
+                  <span>
+                    {!name || !contact || (email !== '' && !emailValid) || (emailRequired && !hasUsableEmail)
+                      ? 'Please complete your contact details and attach your payment receipt.'
+                      : !paymentReceiptUrl
+                      ? 'Payment receipt upload is strictly required to review booking.'
+                      : isUploadingReceipt
+                      ? 'Uploading payment receipt... please wait.'
+                      : 'Please provide valid information to proceed.'}
+                  </span>
+                </div>
+              )}
+              <div className="flex justify-between">
+                <button
+                  type="button"
+                  onClick={goBack}
+                  className="flex items-center gap-1.5 rounded-none border border-[#222222]/20 px-4 py-2.5 text-[10px] uppercase tracking-[0.16em] text-[#6B756B] hover:text-black bg-white"
+                >
+                  <ArrowLeft size={14} /> Back to Schedule
+                </button>
 
-              <button
-                type="button"
-                disabled={!canProceedDetails}
-                onClick={goNext}
-                className="flex items-center gap-1.5 rounded-none bg-[#1E5336] px-6 py-2.5 text-[10px] uppercase tracking-[0.16em] text-[#FDFBF7] hover:bg-[#153d27] disabled:opacity-40 transition shadow-xs"
-              >
-                <span>Review Booking</span>
-                <ArrowRight size={14} />
-              </button>
+                <button
+                  type="button"
+                  disabled={!canProceedDetails}
+                  onClick={goNext}
+                  className="flex items-center gap-1.5 rounded-none bg-[#1E5336] px-6 py-2.5 text-[10px] uppercase tracking-[0.16em] text-[#FDFBF7] hover:bg-[#153d27] disabled:opacity-40 transition shadow-xs"
+                >
+                  <span>Review Booking</span>
+                  <ArrowRight size={14} />
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -971,6 +1160,22 @@ function BookingContent() {
               <div className="flex items-center justify-between border-b border-[#222222]/10 pb-3">
                 <span className="text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">Email</span>
                 <span className="font-bold text-[#222222]">{email || '—'}</span>
+              </div>
+
+              <div className="flex items-center justify-between border-b border-[#222222]/10 pb-3">
+                <span className="text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">Payment Receipt</span>
+                <div className="flex items-center gap-2">
+                  {(paymentReceiptPreview || paymentReceiptUrl) && (
+                    <img
+                      src={paymentReceiptPreview || paymentReceiptUrl}
+                      alt="Uploaded Payment Receipt"
+                      className="h-8 w-12 rounded border border-[#222222]/20 object-cover"
+                    />
+                  )}
+                  <span className="inline-flex items-center gap-1 rounded bg-emerald-100/70 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                    <CheckCircle2 size={13} className="text-emerald-700" /> Receipt Attached
+                  </span>
+                </div>
               </div>
 
               {/* Total Price Highlight */}
