@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, CircleCheck, Download, ExternalLink, Loader2, Wallet } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock, CircleCheck, CreditCard, Download, ExternalLink, Loader2, Upload, Wallet } from 'lucide-react'
 import { badmintonOptions, gameRentals } from '@/lib/data'
 import { addBooking, getBookedTimes, isTimeTaken } from '@/lib/bookings'
 import ConsentCheckbox from '@/components/legal/ConsentCheckbox'
@@ -31,6 +31,11 @@ export default function BadmintonBookingForm({ onDone }: { onDone: () => void })
   const [name, setName] = useState('')
   const [contact, setContact] = useState('')
   const [email, setEmail] = useState('')
+  const [paymentReceiptUrl, setPaymentReceiptUrl] = useState('')
+  const [paymentReceiptPreview, setPaymentReceiptPreview] = useState('')
+  const [isUploadingReceipt, setIsUploadingReceipt] = useState(false)
+  const [receiptUploadError, setReceiptUploadError] = useState('')
+  const [receiptFileName, setReceiptFileName] = useState('')
   const [payment, setPayment] = useState('online')
   const [paying, setPaying] = useState(false)
   const [confirmedRef, setConfirmedRef] = useState('')
@@ -109,6 +114,54 @@ export default function BadmintonBookingForm({ onDone }: { onDone: () => void })
     else if (step === 'details') setStep('review')
   }
 
+  const handleReceiptUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setReceiptUploadError('')
+
+    const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
+    if (!allowed.includes(file.type.toLowerCase())) {
+      setReceiptUploadError('Invalid format. Upload a JPG, JPEG, PNG, or WebP receipt image.')
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setReceiptUploadError('File size exceeds 5MB limit. Please upload a smaller image.')
+      return
+    }
+
+    const reader = new FileReader()
+    reader.onloadend = () => setPaymentReceiptPreview(reader.result as string)
+    reader.readAsDataURL(file)
+
+    setReceiptFileName(file.name)
+    setIsUploadingReceipt(true)
+
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      const res = await fetch('/api/pickleball/upload-receipt', {
+        method: 'POST',
+        body: formData,
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to upload payment receipt.')
+      setPaymentReceiptUrl(data.url)
+    } catch (err) {
+      setReceiptUploadError(err instanceof Error ? err.message : 'Error uploading receipt. Please try again.')
+      setPaymentReceiptUrl('')
+      setPaymentReceiptPreview('')
+    } finally {
+      setIsUploadingReceipt(false)
+    }
+  }
+
+  const handleRemoveReceipt = () => {
+    setPaymentReceiptUrl('')
+    setPaymentReceiptPreview('')
+    setReceiptFileName('')
+    setReceiptUploadError('')
+  }
+
   const persistBooking = async () => {
     const gamesLabel = selectedGames.length > 0 ? ` + ${selectedGames.map((g) => `${g.name}×${addOns[g.id]}`).join(', ')}` : ''
     const label = `Badminton · ${court.name} (${hours} hr${hours > 1 ? 's' : ''})${gamesLabel}`
@@ -122,6 +175,8 @@ export default function BadmintonBookingForm({ onDone }: { onDone: () => void })
       name,
       contact,
       email,
+      validIdUrl: paymentReceiptUrl,
+      paymentReceiptUrl,
       amount: grandTotal,
       payment,
     })
@@ -138,7 +193,13 @@ export default function BadmintonBookingForm({ onDone }: { onDone: () => void })
   const nameValid = !/[^A-Za-z\s]/.test(name) && name.trim().length > 0
   const contactValid = !/[^\d\s]/.test(contact) && contact.trim().length > 5
   const emailValid = email === '' || /\S+@\S+\.\S+/.test(email)
-  const detailsReady = nameValid && contactValid && emailValid && (payment !== 'online' || email.trim().length > 0)
+  const detailsReady =
+    nameValid &&
+    contactValid &&
+    emailValid &&
+    (payment !== 'online' || email.trim().length > 0) &&
+    !!paymentReceiptUrl &&
+    !isUploadingReceipt
   const canNext =
     (step === 'schedule' && !!scheduleReady) ||
     (step === 'details' && detailsReady) ||
@@ -178,7 +239,7 @@ export default function BadmintonBookingForm({ onDone }: { onDone: () => void })
           email,
           amount: grandTotal,
           description: `ROL-EMS · ${bookingLabel} · ${date} at ${time}`,
-          metadata: { reference: record.reference, booking: bookingLabel, date, time, hours, players, games: selectedGames.length ? selectedGames.map((g) => `${g.name}:${addOns[g.id]}`).join(', ') : '' },
+          metadata: { reference: record.reference, booking: bookingLabel, date, time, hours, players, paymentReceiptUrl, games: selectedGames.length ? selectedGames.map((g) => `${g.name}:${addOns[g.id]}`).join(', ') : '' },
         }),
       })
       const data = await res.json()
@@ -201,7 +262,7 @@ export default function BadmintonBookingForm({ onDone }: { onDone: () => void })
   const reset = () => {
     setStep('schedule')
     setCourt(badmintonOptions[0])
-    setDate(''); setTime(''); setHours(1); setPlayers(2); setName(''); setContact(''); setEmail(''); setPayment('online'); setPaying(false); setAddOns({})
+    setDate(''); setTime(''); setHours(1); setPlayers(2); setName(''); setContact(''); setEmail(''); setPayment('online'); setPaying(false); setAddOns({}); handleRemoveReceipt()
   }
 
   return (
@@ -447,6 +508,97 @@ export default function BadmintonBookingForm({ onDone }: { onDone: () => void })
                 )}
               </label>
             </div>
+
+            {/* Mandatory Payment Receipt Upload */}
+            <div className="mt-6 space-y-3 border-2 border-[#1E5336]/30 bg-emerald-50/40 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#1E5336]">
+                  <CreditCard size={16} /> Upload Payment Receipt *
+                </span>
+                <span className="rounded bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-rose-700">
+                  Strictly Required
+                </span>
+              </div>
+              <p className="text-[11px] text-[#6B756B]">
+                Upload a clear screenshot or photo of your payment receipt (e.g. GCash confirmation, Maya transfer, or bank deposit slip). This is mandatory to complete your court booking.
+              </p>
+
+              {receiptUploadError && (
+                <div className="flex items-center gap-2 rounded border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-700">
+                  <AlertCircle size={14} className="shrink-0" />
+                  <span>{receiptUploadError}</span>
+                </div>
+              )}
+
+              {paymentReceiptPreview || paymentReceiptUrl ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-[#1E5336]/30 bg-white p-3">
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={paymentReceiptPreview || paymentReceiptUrl}
+                      alt="Uploaded Payment Receipt Preview"
+                      className="h-16 w-24 rounded border border-[#222222]/20 object-cover"
+                    />
+                    <div>
+                      <span className="flex items-center gap-1.5 text-xs font-bold text-[#1E5336]">
+                        <CheckCircle2 size={14} className="text-emerald-600" /> Payment Receipt Attached
+                      </span>
+                      {receiptFileName && (
+                        <p className="max-w-[200px] truncate text-[11px] text-[#6B756B]">{receiptFileName}</p>
+                      )}
+                      <span className="rounded bg-emerald-100/70 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700">
+                        Ready for payment verification
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label className="cursor-pointer rounded bg-[#1E5336] px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-white transition hover:bg-[#153d27]">
+                      Replace
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/jpg,image/png,image/webp"
+                        onChange={handleReceiptUpload}
+                        disabled={isUploadingReceipt}
+                        className="hidden"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleRemoveReceipt}
+                      disabled={isUploadingReceipt}
+                      className="rounded border border-rose-300 bg-white px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-rose-700 hover:bg-rose-50"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded border-2 border-dashed border-[#1E5336]/40 bg-white p-6 text-center">
+                  {isUploadingReceipt ? (
+                    <span className="flex items-center justify-center gap-2 text-xs font-bold text-[#1E5336]">
+                      <Loader2 size={18} className="animate-spin" /> Uploading receipt...
+                    </span>
+                  ) : (
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded bg-[#1E5336] px-4 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white transition hover:bg-[#153d27]">
+                      <Upload size={14} /> Upload Payment Receipt
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/jpg,image/png,image/webp"
+                        onChange={handleReceiptUpload}
+                        className="hidden"
+                      />
+                    </label>
+                  )}
+                  <p className="mt-2 text-[10px] text-[#6B756B]">JPG, JPEG, PNG, or WebP · Max 5MB</p>
+                </div>
+              )}
+
+              {!paymentReceiptUrl && !isUploadingReceipt && (
+                <p className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-800">
+                  <AlertCircle size={13} className="shrink-0 text-amber-600" />
+                  Payment receipt upload is strictly required to continue.
+                </p>
+              )}
+            </div>
           </>
         )}
 
@@ -478,6 +630,12 @@ export default function BadmintonBookingForm({ onDone }: { onDone: () => void })
               <div className="flex justify-between px-4 py-3 text-sm">
                 <span className="text-[#6B756B]">Email</span>
                 <span>{email || '—'}</span>
+              </div>
+              <div className="flex items-center justify-between px-4 py-3 text-sm">
+                <span className="text-[#6B756B]">Payment Receipt</span>
+                <span className="inline-flex items-center gap-1.5 font-bold text-emerald-800">
+                  <CheckCircle2 size={13} /> Receipt Attached
+                </span>
               </div>
               {selectedGames.map((g) => (
                 <div key={g.id} className="flex justify-between px-4 py-3 text-sm">
