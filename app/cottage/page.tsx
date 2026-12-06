@@ -58,6 +58,9 @@ function CottagePageContent() {
         <p className="mt-4 max-w-xl text-sm leading-6 text-[#6B756B]">
           Rent a cottage by the beach for a day or overnight, or book the whole area for your event — the leisure side of the resort, ready when you are.
         </p>
+        <p className="mt-2 max-w-xl text-sm leading-6 text-[#6B756B]">
+          Food and drinks can now be added to your booking when you choose a cottage or event venue.
+        </p>
       </section>
 
       <section className="mx-auto max-w-2xl px-6 pb-36">
