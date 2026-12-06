@@ -10,10 +10,14 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Filter,
   Save,
   Check,
 } from 'lucide-react'
+import AdminPageHeader, {
+  adminOutlineButton,
+  adminPrimaryButton,
+  adminSecondaryButton,
+} from '@/components/admin/AdminPageHeader'
 
 interface Match {
   id: string
@@ -214,199 +218,194 @@ export default function AdminMatchesPage() {
   const scheduledCount = matches.filter((m) => m.status === 'scheduled').length
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
-            <Swords className="w-7 h-7 text-emerald-600" />
-            Pickleball Match & Score Management
-          </h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Real-time court match scoring, queue assignments, and tournament match tracking.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={fetchMatches}
-            className="p-2 border border-gray-200 rounded-lg text-gray-600 hover:bg-gray-50 transition"
-            title="Refresh"
-          >
-            <RefreshCw className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => setShowNewMatchModal(true)}
-            className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg font-medium shadow-sm transition"
-          >
-            <Plus className="w-4 h-4" />
-            Schedule Match
-          </button>
-        </div>
-      </div>
+    <div className="min-h-screen bg-[#F3F0EC] pb-16 text-[#222222]">
+      <AdminPageHeader
+        eyebrow="Pickleball · Match desk"
+        title="Match & scoring"
+        description="Track live court matches, assign queues, and record scores for every tournament pairing."
+        actions={
+          <>
+            <button onClick={fetchMatches} className={adminOutlineButton} title="Refresh">
+              <RefreshCw size={14} />
+              Refresh
+            </button>
+            <button
+              onClick={() => setShowNewMatchModal(true)}
+              className={adminPrimaryButton}
+            >
+              <Plus size={14} />
+              Schedule match
+            </button>
+          </>
+        }
+      />
 
-      {feedbackMsg && (
-        <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-lg text-sm flex items-center gap-2">
-          <Check className="w-4 h-4" />
-          {feedbackMsg}
-        </div>
-      )}
+      <div className="mx-auto max-w-7xl px-6 py-8">
+        {feedbackMsg && (
+          <div className="mb-4 flex items-center gap-2 border border-[#1E5336]/30 bg-[#1E5336]/10 px-4 py-3 text-xs text-[#1E5336]">
+            <Check size={14} />
+            {feedbackMsg}
+          </div>
+        )}
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Total Matches</p>
-            <p className="text-2xl font-bold text-gray-900 mt-1">{matches.length}</p>
+        {/* KPI Cards */}
+        <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-5">
+            <div className="flex items-start justify-between">
+              <p className="text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">Total matches</p>
+              <Swords size={14} className="text-[#6B756B]" />
+            </div>
+            <p className="mt-1 font-serif text-3xl text-[#222222]">{matches.length}</p>
           </div>
-          <Swords className="w-8 h-8 text-emerald-100 p-1.5 bg-emerald-50 rounded-lg text-emerald-600" />
-        </div>
-        <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-amber-600 uppercase tracking-wider">Live In Progress</p>
-            <p className="text-2xl font-bold text-amber-600 mt-1">{inProgressCount}</p>
+          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-5">
+            <div className="flex items-start justify-between">
+              <p className="text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">Live in progress</p>
+              <PlayCircle size={14} className="text-[#E1A728]" />
+            </div>
+            <p className="mt-1 font-serif text-3xl text-[#E1A728]">{inProgressCount}</p>
           </div>
-          <PlayCircle className="w-8 h-8 text-amber-100 p-1.5 bg-amber-50 rounded-lg text-amber-600 animate-pulse" />
-        </div>
-        <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-blue-600 uppercase tracking-wider">Scheduled</p>
-            <p className="text-2xl font-bold text-blue-600 mt-1">{scheduledCount}</p>
+          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-5">
+            <div className="flex items-start justify-between">
+              <p className="text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">Scheduled</p>
+              <Clock size={14} className="text-[#6B756B]" />
+            </div>
+            <p className="mt-1 font-serif text-3xl text-[#222222]">{scheduledCount}</p>
           </div>
-          <Clock className="w-8 h-8 text-blue-100 p-1.5 bg-blue-50 rounded-lg text-blue-600" />
-        </div>
-        <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-emerald-600 uppercase tracking-wider">Completed</p>
-            <p className="text-2xl font-bold text-emerald-600 mt-1">{completedCount}</p>
+          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-5">
+            <div className="flex items-start justify-between">
+              <p className="text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">Completed</p>
+              <CheckCircle2 size={14} className="text-[#1E5336]" />
+            </div>
+            <p className="mt-1 font-serif text-3xl text-[#1E5336]">{completedCount}</p>
           </div>
-          <CheckCircle2 className="w-8 h-8 text-emerald-100 p-1.5 bg-emerald-50 rounded-lg text-emerald-600" />
         </div>
-      </div>
 
-      {/* Filters and Search */}
-      <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm flex flex-col md:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
-          <input
-            type="text"
-            placeholder="Search players, pairs, or courts..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-          />
+        {/* Filters and Search */}
+        <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <label className="flex w-full items-center gap-2 border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 lg:w-80">
+            <Search size={14} className="text-[#6B756B]" />
+            <input
+              type="text"
+              placeholder="Search players, pairs, or courts..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full bg-transparent text-xs outline-none placeholder:text-[#6B756B]/60"
+            />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <select
+              value={filterCourt}
+              onChange={(e) => setFilterCourt(e.target.value)}
+              className="border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs text-[#222222] outline-none focus:border-[#1E5336]"
+            >
+              <option value="all">All Courts</option>
+              <option value="court-1">Court 1</option>
+              <option value="court-2">Court 2</option>
+              <option value="court-3">Court 3</option>
+            </select>
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs text-[#222222] outline-none focus:border-[#1E5336]"
+            >
+              <option value="all">All Statuses</option>
+              <option value="in-progress">In Progress</option>
+              <option value="scheduled">Scheduled</option>
+              <option value="completed">Completed</option>
+            </select>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <select
-            value={filterCourt}
-            onChange={(e) => setFilterCourt(e.target.value)}
-            className="px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-          >
-            <option value="all">All Courts</option>
-            <option value="court-1">Court 1</option>
-            <option value="court-2">Court 2</option>
-            <option value="court-3">Court 3</option>
-          </select>
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-          >
-            <option value="all">All Statuses</option>
-            <option value="in-progress">In Progress</option>
-            <option value="scheduled">Scheduled</option>
-            <option value="completed">Completed</option>
-          </select>
-        </div>
-      </div>
 
-      {/* Matches Grid */}
-      {loading ? (
-        <div className="text-center py-12 text-gray-500">Loading matches and scores...</div>
-      ) : filteredMatches.length === 0 ? (
-        <div className="text-center py-12 bg-white rounded-xl border border-gray-100 shadow-sm text-gray-500">
-          <Swords className="w-12 h-12 text-gray-300 mx-auto mb-2" />
-          No matches found for the selected filters.
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {/* Matches Grid */}
+        {loading ? (
+          <div className="border border-[#222222]/15 bg-[#FDFBF7] px-4 py-12 text-center text-xs text-[#6B756B]">
+            Loading matches and scores...
+          </div>
+        ) : filteredMatches.length === 0 ? (
+          <div className="border border-[#222222]/15 bg-[#FDFBF7] px-4 py-12 text-center text-xs text-[#6B756B]">
+            <Swords size={22} className="mx-auto mb-2 text-[#E1A728]" />
+            No matches found for the selected filters.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {filteredMatches.map((m) => {
             const isEditing = editingScoreId === m.id
 
             return (
               <div
                 key={m.id}
-                className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm hover:border-emerald-300 transition relative flex flex-col justify-between"
+                className="relative flex flex-col justify-between border border-[#222222]/15 bg-[#FDFBF7] p-5 transition hover:border-[#1E5336]/40"
               >
                 <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-semibold px-2.5 py-1 bg-gray-100 text-gray-700 rounded-md">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <span className="inline-block border border-[#222222]/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[#6B756B]">
                       {m.court.toUpperCase()}
                     </span>
                     <span
-                      className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                      className={`inline-block border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] ${
                         m.status === 'in-progress'
-                          ? 'bg-amber-100 text-amber-700 animate-pulse'
+                          ? 'border-[#E1A728]/50 bg-[#E1A728]/10 text-[#8a6412]'
                           : m.status === 'completed'
-                          ? 'bg-emerald-100 text-emerald-700'
-                          : 'bg-blue-100 text-blue-700'
+                          ? 'border-[#1E5336]/30 bg-[#1E5336]/10 text-[#1E5336]'
+                          : 'border-[#222222]/15 text-[#6B756B]'
                       }`}
                     >
                       {m.status.toUpperCase()}
                     </span>
                   </div>
 
-                  <p className="text-xs text-gray-400 mb-2">
+                  <p className="mb-2 text-[10px] uppercase tracking-[0.1em] text-[#6B756B]">
                     {m.round || m.matchType} · {m.date} {m.time}
                   </p>
 
                   {/* Teams & Score Box */}
-                  <div className="bg-gray-50 rounded-lg p-3 my-3">
-                    <div className="flex items-center justify-between text-sm py-1 border-b border-gray-100">
-                      <span className={`font-semibold ${m.winnerName === m.team1 ? 'text-emerald-600 flex items-center gap-1' : 'text-gray-800'}`}>
-                        {m.team1} {m.winnerName === m.team1 && <Trophy className="w-3.5 h-3.5 inline text-amber-500" />}
+                  <div className="my-3 border border-[#222222]/10 bg-[#F3F0EC]/60 p-3">
+                    <div className="flex items-center justify-between border-b border-[#222222]/10 py-1 text-sm">
+                      <span className={`font-semibold ${m.winnerName === m.team1 ? 'flex items-center gap-1 text-[#1E5336]' : 'text-[#222222]'}`}>
+                        {m.team1} {m.winnerName === m.team1 && <Trophy className="inline h-3.5 w-3.5 text-[#E1A728]" />}
                       </span>
                       {isEditing ? (
                         <input
                           type="number"
                           value={tempScores.team1}
                           onChange={(e) => setTempScores({ ...tempScores, team1: parseInt(e.target.value, 10) || 0 })}
-                          className="w-14 text-center py-0.5 border border-emerald-400 rounded text-base font-bold bg-white"
+                          className="w-14 border border-[#1E5336] bg-[#FDFBF7] py-0.5 text-center font-mono text-base font-bold outline-none"
                         />
                       ) : (
-                        <span className="text-lg font-bold text-gray-900">{m.team1Score}</span>
+                        <span className="font-mono text-lg font-bold text-[#222222]">{m.team1Score}</span>
                       )}
                     </div>
-                    <div className="flex items-center justify-between text-sm py-1">
-                      <span className={`font-semibold ${m.winnerName === m.team2 ? 'text-emerald-600 flex items-center gap-1' : 'text-gray-800'}`}>
-                        {m.team2} {m.winnerName === m.team2 && <Trophy className="w-3.5 h-3.5 inline text-amber-500" />}
+                    <div className="flex items-center justify-between py-1 text-sm">
+                      <span className={`font-semibold ${m.winnerName === m.team2 ? 'flex items-center gap-1 text-[#1E5336]' : 'text-[#222222]'}`}>
+                        {m.team2} {m.winnerName === m.team2 && <Trophy className="inline h-3.5 w-3.5 text-[#E1A728]" />}
                       </span>
                       {isEditing ? (
                         <input
                           type="number"
                           value={tempScores.team2}
                           onChange={(e) => setTempScores({ ...tempScores, team2: parseInt(e.target.value, 10) || 0 })}
-                          className="w-14 text-center py-0.5 border border-emerald-400 rounded text-base font-bold bg-white"
+                          className="w-14 border border-[#1E5336] bg-[#FDFBF7] py-0.5 text-center font-mono text-base font-bold outline-none"
                         />
                       ) : (
-                        <span className="text-lg font-bold text-gray-900">{m.team2Score}</span>
+                        <span className="font-mono text-lg font-bold text-[#222222]">{m.team2Score}</span>
                       )}
                     </div>
                   </div>
                 </div>
 
                 {/* Card Actions */}
-                <div className="pt-2 border-t border-gray-100 mt-2 flex items-center justify-between gap-2">
+                <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#222222]/10 pt-2">
                   {isEditing ? (
-                    <div className="flex items-center gap-2 w-full">
+                    <div className="flex w-full items-center gap-2">
                       <button
                         onClick={() => handleSaveScore(m)}
-                        className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-1.5 px-3 rounded flex items-center justify-center gap-1 transition"
+                        className="flex flex-1 items-center justify-center gap-1 bg-[#1E5336] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#FDFBF7] transition hover:bg-[#153d27]"
                       >
-                        <Save className="w-3.5 h-3.5" /> Save Score
+                        <Save className="h-3.5 w-3.5" /> Save Score
                       </button>
                       <button
                         onClick={() => setEditingScoreId(null)}
-                        className="border border-gray-200 text-gray-600 hover:bg-gray-100 text-xs py-1.5 px-3 rounded transition"
+                        className="border border-[#222222]/20 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#6B756B] transition hover:border-[#1E5336] hover:text-[#1E5336]"
                       >
                         Cancel
                       </button>
@@ -418,7 +417,7 @@ export default function AdminMatchesPage() {
                           setEditingScoreId(m.id)
                           setTempScores({ team1: m.team1Score, team2: m.team2Score })
                         }}
-                        className="text-xs font-medium text-emerald-600 hover:text-emerald-700 bg-emerald-50 hover:bg-emerald-100 py-1.5 px-3 rounded transition"
+                        className="border border-[#1E5336] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#1E5336] transition hover:bg-[#1E5336] hover:text-[#FDFBF7]"
                       >
                         Record Score
                       </button>
@@ -426,7 +425,7 @@ export default function AdminMatchesPage() {
                         {m.status !== 'in-progress' && m.status !== 'completed' && (
                           <button
                             onClick={() => handleUpdateStatus(m.id, 'in-progress')}
-                            className="text-xs bg-amber-50 text-amber-700 hover:bg-amber-100 py-1.5 px-2.5 rounded transition"
+                            className="border border-[#E1A728]/50 bg-[#E1A728]/10 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#8a6412] transition hover:bg-[#E1A728]/20"
                           >
                             Start
                           </button>
@@ -434,7 +433,7 @@ export default function AdminMatchesPage() {
                         {m.status === 'in-progress' && (
                           <button
                             onClick={() => handleUpdateStatus(m.id, 'completed', m.team1Score >= m.team2Score ? m.team1 : m.team2)}
-                            className="text-xs bg-emerald-50 text-emerald-700 hover:bg-emerald-100 py-1.5 px-2.5 rounded transition"
+                            className="border border-[#1E5336] px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#1E5336] transition hover:bg-[#1E5336] hover:text-[#FDFBF7]"
                           >
                             End Match
                           </button>
@@ -447,20 +446,26 @@ export default function AdminMatchesPage() {
             )
           })}
         </div>
-      )}
+        )}
+      </div>
 
       {/* New Match Modal */}
       {showNewMatchModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
-            <h2 className="text-lg font-bold text-gray-900">Schedule Pickleball Match</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-md border border-[#222222]/15 bg-[#FDFBF7] p-6 shadow-2xl">
+            <div className="mb-4 border-b border-[#222222]/10 pb-3">
+              <p className="text-[10px] uppercase tracking-[0.18em] text-[#E1A728]">
+                Match desk
+              </p>
+              <h2 className="mt-1 font-serif text-2xl text-[#1E5336]">Schedule pickleball match</h2>
+            </div>
             <form onSubmit={handleCreateMatch} className="space-y-3">
               <div>
-                <label className="text-xs font-semibold text-gray-700">Court Assignment</label>
+                <label className="mb-1 block text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">Court Assignment</label>
                 <select
                   value={newMatch.court}
                   onChange={(e) => setNewMatch({ ...newMatch, court: e.target.value })}
-                  className="w-full mt-1 border border-gray-200 rounded-lg p-2 text-sm"
+                  className="mt-1 w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs outline-none focus:border-[#1E5336]"
                 >
                   {COURTS.map((c) => (
                     <option key={c} value={c}>
@@ -471,64 +476,64 @@ export default function AdminMatchesPage() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-gray-700">Team / Player 1</label>
+                <label className="mb-1 block text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">Team / Player 1</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Alex & Ben"
                   value={newMatch.team1}
                   onChange={(e) => setNewMatch({ ...newMatch, team1: e.target.value })}
-                  className="w-full mt-1 border border-gray-200 rounded-lg p-2 text-sm"
+                  className="mt-1 w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs outline-none focus:border-[#1E5336]"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-gray-700">Team / Player 2</label>
+                <label className="mb-1 block text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">Team / Player 2</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Carlos & Dan"
                   value={newMatch.team2}
                   onChange={(e) => setNewMatch({ ...newMatch, team2: e.target.value })}
-                  className="w-full mt-1 border border-gray-200 rounded-lg p-2 text-sm"
+                  className="mt-1 w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs outline-none focus:border-[#1E5336]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-xs font-semibold text-gray-700">Date</label>
+                  <label className="mb-1 block text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">Date</label>
                   <input
                     type="date"
                     required
                     value={newMatch.date}
                     onChange={(e) => setNewMatch({ ...newMatch, date: e.target.value })}
-                    className="w-full mt-1 border border-gray-200 rounded-lg p-2 text-sm"
+                    className="mt-1 w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs outline-none focus:border-[#1E5336]"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-gray-700">Time</label>
+                  <label className="mb-1 block text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">Time</label>
                   <input
                     type="text"
                     required
                     value={newMatch.time}
                     onChange={(e) => setNewMatch({ ...newMatch, time: e.target.value })}
-                    className="w-full mt-1 border border-gray-200 rounded-lg p-2 text-sm"
+                    className="mt-1 w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs outline-none focus:border-[#1E5336]"
                   />
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3">
+              <div className="flex justify-end gap-2 border-t border-[#222222]/10 pt-4">
                 <button
                   type="button"
                   onClick={() => setShowNewMatchModal(false)}
-                  className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg transition"
+                  className={adminSecondaryButton}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-2 text-sm bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium transition"
+                  className={adminPrimaryButton}
                 >
                   {isSubmitting ? 'Scheduling...' : 'Confirm Match'}
                 </button>

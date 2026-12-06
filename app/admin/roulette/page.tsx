@@ -8,15 +8,12 @@ import {
   RotateCw,
   Trash2,
   Plus,
-  ArrowLeft,
   CheckCircle2,
-  Users,
-  Trophy,
-  AlertCircle,
   Sparkles,
   Layers,
   Volleyball,
 } from 'lucide-react'
+import AdminPageHeader, { adminOutlineButton } from '@/components/admin/AdminPageHeader'
 
 const DEFAULT_COURTS = [
   'Court 1 (Before)',
@@ -174,62 +171,49 @@ export default function AdminRoulettePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F3F0EC] text-[#222222] pb-16">
-      {/* Header */}
-      <section className="bg-[#FDFBF7] border-b border-[#222222]/10 px-6 py-8">
-        <div className="mx-auto max-w-7xl">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <Link
-                href="/admin/dashboard"
-                className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-[#1E5336] hover:underline mb-2"
-              >
-                <ArrowLeft size={14} /> Back to Dashboard
-              </Link>
-              <p className="text-xs uppercase tracking-[0.18em] text-[#E1A728]">Roulette Pairing</p>
-              <h1 className="mt-1 font-serif text-4xl text-[#1E5336]">
-                Admin Roulette Pairing
-              </h1>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <Link
-                href="/pickleball/roulette"
-                className="flex items-center border border-[#1E5336] bg-white px-4 py-2.5 text-[10px] uppercase tracking-[0.14em] font-bold text-[#1E5336] shadow-sm hover:bg-[#1E5336] hover:text-white transition"
-              >
-                View Public Page
-              </Link>
-              <span className="rounded border border-[#E1A728] bg-[#E1A728]/20 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#111827]">
-                Admin Only Access
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
+    <div className="min-h-screen bg-[#F3F0EC] pb-16 text-[#222222]">
+      <AdminPageHeader
+        eyebrow="Pickleball · Open play"
+        title="Roulette pairing"
+        description="Spin blind pairings from two player pools and assign each team a bracket and court."
+        actions={
+          <>
+            <Link href="/pickleball/roulette" className={adminOutlineButton}>
+              View public page
+            </Link>
+            <span className="inline-block border border-[#E1A728]/50 bg-[#E1A728]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#8a6412]">
+              Admin only access
+            </span>
+          </>
+        }
+      />
 
       <div className="mx-auto max-w-7xl px-6 py-8">
         {/* TOP CONFIGURATION ROW */}
-        <div className="grid gap-6 md:grid-cols-3 mb-8">
+        <div className="mb-8 grid gap-6 md:grid-cols-3">
           {/* 1. BRACKET COUNT SETTER */}
-          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-6 shadow-sm">
-            <div className="flex items-center gap-2 mb-3">
+          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-6">
+            <div className="mb-3 flex items-center gap-2">
               <Layers size={18} className="text-[#1E5336]" />
-              <h3 className="font-serif text-base font-bold text-[#1E5336]">
-                Alphabetical Brackets
+              <h3 className="font-serif text-xl text-[#1E5336]">
+                Alphabetical brackets
               </h3>
             </div>
-            <p className="text-xs text-[#6B756B] mb-4">
+            <p className="mb-4 text-xs leading-5 text-[#6B756B]">
               Set how many brackets are currently open. Generates Bracket A, B, C...
             </p>
 
             <div className="flex items-center gap-3">
-              <label className="text-xs font-bold text-[#6B756B]">Open Brackets:</label>
+              <label className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#6B756B]">
+                Open brackets
+              </label>
               <input
                 type="number"
                 min="1"
                 max="26"
                 value={bracketCount}
                 onChange={(e) => setBracketCount(Math.max(1, Math.min(26, parseInt(e.target.value) || 1)))}
-                className="w-24 border border-[#222222]/20 bg-white px-3 py-2 text-sm font-bold text-center text-[#1E5336] focus:border-[#1E5336] focus:outline-none"
+                className="w-24 border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-center text-xs font-bold text-[#1E5336] outline-none focus:border-[#1E5336]"
               />
             </div>
 
@@ -238,7 +222,7 @@ export default function AdminRoulettePage() {
               {openBrackets.map((brk) => (
                 <span
                   key={brk}
-                  className="rounded bg-[#1E5336]/10 px-2 py-1 text-[11px] font-extrabold text-[#1E5336]"
+                  className="inline-block border border-[#1E5336]/30 bg-[#1E5336]/10 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#1E5336]"
                 >
                   {brk}
                 </span>
@@ -247,21 +231,21 @@ export default function AdminRoulettePage() {
           </div>
 
           {/* 2. COURT SETTING */}
-          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-6 shadow-sm">
-            <div className="flex items-center gap-2 mb-3">
+          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-6">
+            <div className="mb-3 flex items-center gap-2">
               <Volleyball size={18} className="text-[#1E5336]" />
-              <h3 className="font-serif text-base font-bold text-[#1E5336]">
-                Court Assignment
+              <h3 className="font-serif text-xl text-[#1E5336]">
+                Court assignment
               </h3>
             </div>
-            <p className="text-xs text-[#6B756B] mb-4">
+            <p className="mb-4 text-xs leading-5 text-[#6B756B]">
               Designate which court receives newly spun pairs.
             </p>
 
             <select
               value={selectedCourt}
               onChange={(e) => setSelectedCourt(e.target.value)}
-              className="w-full border border-[#222222]/20 bg-white px-3 py-2 text-xs font-medium text-[#222222] focus:border-[#1E5336] focus:outline-none"
+              className="w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs text-[#222222] outline-none focus:border-[#1E5336]"
             >
               <option value="random">Randomize (Courts 1, 2, or 3)</option>
               {DEFAULT_COURTS.map((court) => (
@@ -277,24 +261,24 @@ export default function AdminRoulettePage() {
                 id="autoRemove"
                 checked={autoRemoveFromPool}
                 onChange={(e) => setAutoRemoveFromPool(e.target.checked)}
-                className="h-4 w-4 rounded border border-[#222222]/40 text-[#1E5336] focus:ring-[#1E5336]"
+                className="h-4 w-4 border border-[#222222]/40 accent-[#1E5336]"
               />
-              <label htmlFor="autoRemove" className="text-xs text-[#6B756B] select-none">
+              <label htmlFor="autoRemove" className="select-none text-xs text-[#6B756B]">
                 Remove players from pool after spinning
               </label>
             </div>
           </div>
 
           {/* 3. GENERATOR ACTION CARD */}
-          <div className="rounded-xl border-2 border-[#E1A728] bg-gradient-to-br from-[#111827] to-[#1F2937] p-6 text-white shadow-lg flex flex-col justify-between">
+          <div className="flex flex-col justify-between border border-[#222222]/15 bg-[#FDFBF7] p-6">
             <div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#E1A728]/20 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#E1A728] border border-[#E1A728]/30">
-                <Sparkles size={12} /> Live Generator
+              <span className="inline-flex items-center gap-1 border border-[#E1A728]/50 bg-[#E1A728]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[#8a6412]">
+                <Sparkles size={12} /> Live generator
               </span>
-              <h3 className="mt-2 font-serif text-xl font-bold text-white">
-                Generate Blind Pair
+              <h3 className="mt-2 font-serif text-xl text-[#1E5336]">
+                Generate blind pair
               </h3>
-              <p className="mt-1 text-xs text-gray-300">
+              <p className="mt-1 text-xs leading-5 text-[#6B756B]">
                 Randomly pairs 1 player from Pool A with 1 from Pool B and assigns an alphabetical bracket slot.
               </p>
             </div>
@@ -303,14 +287,10 @@ export default function AdminRoulettePage() {
               <button
                 disabled={isSpinning || poolA.length === 0 || poolB.length === 0}
                 onClick={handleSpinPairing}
-                className={`w-full rounded-xl bg-[#E1A728] py-3.5 px-4 font-serif text-sm font-extrabold text-[#111827] shadow transition hover:bg-[#c48e1a] flex items-center justify-center gap-2 ${
-                  isSpinning || poolA.length === 0 || poolB.length === 0
-                    ? 'opacity-50 cursor-not-allowed'
-                    : 'active:scale-95'
-                }`}
+                className="flex w-full items-center justify-center gap-2 bg-[#1E5336] px-4 py-3.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#FDFBF7] transition hover:bg-[#153d27] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <RotateCw size={16} className={isSpinning ? 'animate-spin' : ''} />
-                {isSpinning ? 'SPINNING WHEELS...' : 'GENERATE / SPIN PAIR'}
+                {isSpinning ? 'Spinning wheels...' : 'Generate / spin pair'}
               </button>
             </div>
           </div>
@@ -318,19 +298,19 @@ export default function AdminRoulettePage() {
 
         {/* SPINNING ANIMATION / RESULT PREVIEW */}
         {isSpinning && (
-          <div className="mb-8 rounded-2xl border-2 border-[#E1A728] bg-[#111827] p-6 text-center text-white shadow-xl animate-pulse">
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#E1A728]">
-              ROULETTE WHEELS SPINNING
+          <div className="mb-8 animate-pulse border border-[#E1A728]/50 bg-[#FDFBF7] p-6 text-center">
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#8a6412]">
+              Roulette wheels spinning
             </p>
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-6 text-xl font-serif font-bold">
-              <span className="text-white bg-gray-800 px-4 py-2 rounded-lg border border-gray-700">
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-6 font-serif text-xl font-bold">
+              <span className="border border-[#222222]/15 bg-[#F3F0EC] px-4 py-2 text-[#222222]">
                 {tempPlayerA || 'Pool A...'}
               </span>
-              <span className="text-[#E1A728] text-2xl">&</span>
-              <span className="text-[#E1A728] bg-gray-800 px-4 py-2 rounded-lg border border-gray-700">
+              <span className="text-2xl text-[#E1A728]">&</span>
+              <span className="border border-[#222222]/15 bg-[#F3F0EC] px-4 py-2 text-[#222222]">
                 {tempPlayerB || 'Pool B...'}
               </span>
-              <span className="text-emerald-400 bg-emerald-950/80 px-4 py-2 rounded-lg border border-emerald-600/40 text-sm font-sans">
+              <span className="border border-[#1E5336]/30 bg-[#1E5336]/10 px-4 py-2 font-sans text-sm text-[#1E5336]">
                 {tempBracket || 'Bracket...'}
               </span>
             </div>
@@ -339,22 +319,22 @@ export default function AdminRoulettePage() {
 
         {/* RECENTLY GENERATED RESULT BANNER */}
         {lastGenerated && !isSpinning && (
-          <div className="mb-8 rounded-2xl border-2 border-emerald-500 bg-emerald-950/90 p-6 text-white shadow-xl animate-in zoom-in-95 duration-200">
+          <div className="mb-8 animate-in zoom-in-95 border border-[#1E5336]/30 bg-[#1E5336]/5 p-6 duration-200">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-[0.2em] text-emerald-400">
-                  <CheckCircle2 size={12} /> Successfully Paired & Saved
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#1E5336]">
+                  <CheckCircle2 size={12} /> Successfully paired & saved
                 </span>
-                <h3 className="mt-1 font-serif text-2xl font-extrabold">
+                <h3 className="mt-1 font-serif text-2xl text-[#1E5336]">
                   {lastGenerated.playerA} <span className="text-[#E1A728]">&</span> {lastGenerated.playerB}
                 </h3>
-                <p className="mt-1 text-xs text-emerald-300">
-                  Assigned to <strong className="text-white">{lastGenerated.bracket}</strong> on {lastGenerated.court}
+                <p className="mt-1 text-xs text-[#6B756B]">
+                  Assigned to <strong className="text-[#222222]">{lastGenerated.bracket}</strong> on {lastGenerated.court}
                 </p>
               </div>
               <button
                 onClick={() => setLastGenerated(null)}
-                className="text-xs text-gray-400 hover:text-white"
+                className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#6B756B] transition hover:text-[#1E5336]"
               >
                 Dismiss
               </button>
@@ -365,10 +345,10 @@ export default function AdminRoulettePage() {
         {/* POOL MANAGEMENT SECTION */}
         <div className="mb-8 grid gap-6 md:grid-cols-2">
           {/* POOL A */}
-          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-6 shadow-sm">
-            <div className="flex items-center justify-between border-b border-[#222222]/10 pb-3 mb-4">
+          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-6">
+            <div className="mb-4 flex items-center justify-between border-b border-[#222222]/10 pb-3">
               <div>
-                <h3 className="font-serif text-lg font-bold text-[#1E5336]">
+                <h3 className="font-serif text-xl text-[#1E5336]">
                   Pool A ({poolA.length} Players)
                 </h3>
                 <p className="text-[11px] text-[#6B756B]">First member of blind pair</p>
@@ -377,7 +357,7 @@ export default function AdminRoulettePage() {
                 <button
                   type="button"
                   onClick={handleImportFromQueue}
-                  className="text-[10px] font-bold text-[#1E5336] hover:underline"
+                  className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#1E5336] hover:underline"
                 >
                   Import from AI Queue
                 </button>
@@ -385,17 +365,17 @@ export default function AdminRoulettePage() {
             </div>
 
             {/* Add Player A Form */}
-            <form onSubmit={handleAddPlayerA} className="flex gap-2 mb-4">
+            <form onSubmit={handleAddPlayerA} className="mb-4 flex gap-2">
               <input
                 type="text"
                 placeholder="Add player name to Pool A..."
                 value={newPlayerA}
                 onChange={(e) => setNewPlayerA(e.target.value)}
-                className="flex-1 border border-[#222222]/20 bg-white px-3 py-2.5 text-xs focus:border-[#1E5336] focus:outline-none"
+                className="flex-1 border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs outline-none focus:border-[#1E5336]"
               />
               <button
                 type="submit"
-                className="flex items-center gap-1 rounded bg-[#1E5336] px-3 py-2 text-xs font-bold uppercase tracking-wider text-[#FDFBF7] hover:bg-[#153b26] transition"
+                className="flex items-center gap-1 bg-[#1E5336] px-3 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-[#FDFBF7] transition hover:bg-[#153d27]"
               >
                 <Plus size={14} /> Add
               </button>
@@ -403,18 +383,18 @@ export default function AdminRoulettePage() {
 
             {/* Player List */}
             {poolA.length === 0 ? (
-              <p className="text-xs text-[#6B756B] py-4 text-center">Pool A is empty. Add players above.</p>
+              <p className="py-4 text-center text-xs text-[#6B756B]">Pool A is empty. Add players above.</p>
             ) : (
-              <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+              <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
                 {poolA.map((player) => (
                   <div
                     key={player}
-                    className="flex items-center justify-between rounded border border-[#222222]/15 bg-white px-3 py-2 text-xs"
+                    className="flex items-center justify-between border border-[#222222]/15 bg-[#FDFBF7] px-3 py-2 text-xs"
                   >
                     <span className="font-semibold text-[#222222]">{player}</span>
                     <button
                       onClick={() => handleRemoveFromPoolA(player)}
-                      className="text-[#6B756B]/70 hover:text-red-600 transition"
+                      className="text-[#6B756B]/70 transition hover:text-rose-700"
                       title="Remove from pool"
                     >
                       <Trash2 size={13} />
@@ -426,10 +406,10 @@ export default function AdminRoulettePage() {
           </div>
 
           {/* POOL B */}
-          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-6 shadow-sm">
-            <div className="flex items-center justify-between border-b border-[#222222]/10 pb-3 mb-4">
+          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-6">
+            <div className="mb-4 flex items-center justify-between border-b border-[#222222]/10 pb-3">
               <div>
-                <h3 className="font-serif text-lg font-bold text-[#1E5336]">
+                <h3 className="font-serif text-xl text-[#1E5336]">
                   Pool B ({poolB.length} Players)
                 </h3>
                 <p className="text-[11px] text-[#6B756B]">Second member of blind pair</p>
@@ -438,7 +418,7 @@ export default function AdminRoulettePage() {
                 <button
                   type="button"
                   onClick={handleImportFromQueue}
-                  className="text-[10px] font-bold text-[#1E5336] hover:underline"
+                  className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#1E5336] hover:underline"
                 >
                   Import from AI Queue
                 </button>
@@ -446,17 +426,17 @@ export default function AdminRoulettePage() {
             </div>
 
             {/* Add Player B Form */}
-            <form onSubmit={handleAddPlayerB} className="flex gap-2 mb-4">
+            <form onSubmit={handleAddPlayerB} className="mb-4 flex gap-2">
               <input
                 type="text"
                 placeholder="Add player name to Pool B..."
                 value={newPlayerB}
                 onChange={(e) => setNewPlayerB(e.target.value)}
-                className="flex-1 border border-[#222222]/20 bg-white px-3 py-2.5 text-xs focus:border-[#1E5336] focus:outline-none"
+                className="flex-1 border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs outline-none focus:border-[#1E5336]"
               />
               <button
                 type="submit"
-                className="flex items-center gap-1 rounded bg-[#E1A728] px-3 py-2 text-xs font-bold uppercase tracking-wider text-[#111827] hover:bg-[#c48e1a] transition"
+                className="flex items-center gap-1 bg-[#1E5336] px-3 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-[#FDFBF7] transition hover:bg-[#153d27]"
               >
                 <Plus size={14} /> Add
               </button>
@@ -464,18 +444,18 @@ export default function AdminRoulettePage() {
 
             {/* Player List */}
             {poolB.length === 0 ? (
-              <p className="text-xs text-[#6B756B] py-4 text-center">Pool B is empty. Add players above.</p>
+              <p className="py-4 text-center text-xs text-[#6B756B]">Pool B is empty. Add players above.</p>
             ) : (
-              <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+              <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
                 {poolB.map((player) => (
                   <div
                     key={player}
-                    className="flex items-center justify-between rounded border border-[#222222]/15 bg-white px-3 py-2 text-xs"
+                    className="flex items-center justify-between border border-[#222222]/15 bg-[#FDFBF7] px-3 py-2 text-xs"
                   >
                     <span className="font-semibold text-[#222222]">{player}</span>
                     <button
                       onClick={() => handleRemoveFromPoolB(player)}
-                      className="text-[#6B756B]/70 hover:text-red-600 transition"
+                      className="text-[#6B756B]/70 transition hover:text-rose-700"
                       title="Remove from pool"
                     >
                       <Trash2 size={13} />
@@ -488,34 +468,34 @@ export default function AdminRoulettePage() {
         </div>
 
         {/* GENERATED ROULETTE LOG TABLE WITH DELETE ACTIONS */}
-        <div className="border border-[#222222]/15 bg-[#FDFBF7] p-6 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#222222]/10 pb-4 mb-4">
+        <div className="border border-[#222222]/15 bg-[#FDFBF7] p-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-4 border-b border-[#222222]/10 pb-4">
             <div>
-              <h3 className="font-serif text-xl font-bold text-[#1E5336]">
+              <h3 className="font-serif text-xl text-[#1E5336]">
                 Roulette Pairings History ({rouletteResults.length})
               </h3>
-              <p className="text-xs text-[#6B756B]">
+              <p className="text-xs leading-5 text-[#6B756B]">
                 Review all blind pairs generated. Admins can delete or remove any pairing entry.
               </p>
             </div>
-            <span className="rounded bg-emerald-100 px-2 py-0.5 text-[9px] font-bold uppercase text-emerald-800">
+            <span className="inline-block border border-[#1E5336]/30 bg-[#1E5336]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[#1E5336]">
               Synced with Public Page
             </span>
           </div>
 
           {rouletteResults.length === 0 ? (
             <div className="py-12 text-center">
-              <Dices size={36} className="mx-auto text-[#6B756B]/40 mb-2" />
+              <Dices size={36} className="mx-auto mb-2 text-[#6B756B]/40" />
               <p className="text-sm font-semibold text-[#6B756B]">No roulette pairings generated yet.</p>
-              <p className="text-xs text-[#6B756B]/70 mt-1">
+              <p className="mt-1 text-xs text-[#6B756B]/70">
                 Add players to Pool A and B and click "Generate / Spin Pair" above to create official blind matchups.
               </p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-[#222222]/10 bg-[#F3F0EC] text-[#6B756B] uppercase font-bold tracking-wider">
+                <thead className="border-b border-[#222222]/10 bg-[#F3F0EC]/60 text-[10px] uppercase tracking-[0.12em] text-[#6B756B]">
+                  <tr>
                     <th className="p-3">Pairing / Matchup</th>
                     <th className="p-3">Bracket & Court Allocation</th>
                     <th className="p-3">Date & Time</th>
@@ -524,24 +504,24 @@ export default function AdminRoulettePage() {
                 </thead>
                 <tbody className="divide-y divide-[#222222]/10">
                   {rouletteResults.map((res) => (
-                    <tr key={res.id} className="hover:bg-[#F3F0EC]/40 transition">
-                      <td className="py-3 font-semibold text-[#111827]">
+                    <tr key={res.id} className="transition hover:bg-[#F3F0EC]/50">
+                      <td className="py-3 font-semibold text-[#222222]">
                         <span className="text-[#1E5336]">{res.playerA}</span>
-                        <span className="mx-1 text-[#E1A728] font-bold">&</span>
+                        <span className="mx-1 font-bold text-[#E1A728]">&</span>
                         <span className="text-[#1E5336]">{res.playerB}</span>
                       </td>
                       <td className="py-3">
-                        <span className="inline-block rounded bg-[#1E5336]/10 px-2 py-0.5 font-bold text-[#1E5336]">
+                        <span className="inline-block border border-[#1E5336]/30 bg-[#1E5336]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[#1E5336]">
                           {res.bracketPlacement}
                         </span>
                       </td>
-                      <td className="py-3 text-[#6B756B] font-mono text-[11px]">
+                      <td className="py-3 font-mono text-[11px] text-[#6B756B]">
                         {res.timestamp}
                       </td>
                       <td className="py-3 text-right">
                         <button
                           onClick={() => deleteRouletteResult(res.id)}
-                          className="inline-flex items-center gap-1 rounded bg-red-50 px-2 py-1 text-[10px] font-bold uppercase text-red-600 hover:bg-red-100 transition"
+                          className="inline-flex items-center gap-1 border border-rose-500/40 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-rose-700 transition hover:bg-rose-700 hover:text-white"
                           title="Delete this pairing"
                         >
                           <Trash2 size={12} /> Remove

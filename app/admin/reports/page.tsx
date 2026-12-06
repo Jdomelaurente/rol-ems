@@ -1,21 +1,9 @@
 'use client'
 
 import React, { useState, useEffect, useMemo } from 'react'
-import Link from 'next/link'
 import { usePickleball } from '@/context/PickleballContext'
-import {
-  FileText,
-  ArrowLeft,
-  DollarSign,
-  CreditCard,
-  Search,
-  Download,
-  Calendar,
-  Filter,
-  CheckCircle2,
-  Clock,
-  Printer,
-} from 'lucide-react'
+import { Search, Download, Printer } from 'lucide-react'
+import AdminPageHeader, { adminOutlineButton, adminPrimaryButton } from '@/components/admin/AdminPageHeader'
 
 export default function AdminReportsPage() {
   const { reservations, paddleRentals, tournaments } = usePickleball()
@@ -120,72 +108,55 @@ export default function AdminReportsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F3F0EC] text-[#222222] pb-16">
-      {/* Subheader */}
-      <section className="bg-[#FDFBF7] border-b border-[#222222]/10 px-6 py-8 print:hidden">
-        <div className="mx-auto max-w-7xl">
-          <Link
-            href="/admin/dashboard"
-            className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-[#1E5336] hover:underline mb-2"
-          >
-            <ArrowLeft size={14} /> Back to Dashboard
-          </Link>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <p className="text-xs uppercase tracking-[0.18em] text-[#E1A728]">Financial & Operational Reports</p>
-              <h1 className="mt-1 font-serif text-4xl text-[#1E5336]">Transactions & Analytics</h1>
-              <p className="mt-1 text-xs text-[#6B756B]">
-                Review verified booking receipts, paddle rentals income, cash collections, and export revenue statements.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleExportCsv}
-                className="bg-white border border-[#1E5336] text-[#1E5336] px-4 py-3 text-xs font-bold uppercase tracking-wider hover:bg-emerald-50 transition flex items-center gap-2 shadow-sm rounded-sm"
-              >
-                <Download size={16} /> Export CSV
+    <div className="min-h-screen bg-[#F3F0EC] pb-16 text-[#222222]">
+      <div className="print:hidden">
+        <AdminPageHeader
+          eyebrow="Financial & Operational Reports"
+          title="Transactions & analytics"
+          description="Review verified booking receipts, paddle rentals income, cash collections, and export revenue statements."
+          actions={
+            <>
+              <button onClick={handleExportCsv} className={adminOutlineButton}>
+                <Download size={14} /> Export CSV
               </button>
-              <button
-                onClick={handlePrint}
-                className="bg-[#1E5336] text-white px-5 py-3 text-xs font-bold uppercase tracking-wider hover:bg-[#153b26] transition flex items-center gap-2 shadow-sm rounded-sm"
-              >
-                <Printer size={16} /> Print Statement
+              <button onClick={handlePrint} className={adminPrimaryButton}>
+                <Printer size={14} /> Print Statement
               </button>
-            </div>
-          </div>
-        </div>
-      </section>
+            </>
+          }
+        />
+      </div>
 
       <div className="mx-auto max-w-7xl px-6 py-8">
         {/* KPI Cards */}
-        <div className="mb-8 grid gap-4 sm:grid-cols-4">
-          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-5 shadow-sm">
+        <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-5">
             <p className="text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">Total Verified Revenue</p>
             <p className="mt-2 font-serif text-3xl text-[#1E5336]">₱{totalRevenue.toLocaleString()}</p>
             <p className="mt-1 text-xs text-[#6B756B]">Confirmed payments received</p>
           </div>
 
-          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-5 shadow-sm">
+          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-5">
             <p className="text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">Pending Verification</p>
             <p className="mt-2 font-serif text-3xl text-[#E1A728]">₱{pendingRevenue.toLocaleString()}</p>
             <p className="mt-1 text-xs text-[#6B756B]">Awaiting counter or online check</p>
           </div>
 
-          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-5 shadow-sm">
+          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-5">
             <p className="text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">Cash at Counter</p>
-            <p className="mt-2 font-serif text-3xl text-emerald-800">₱{cashTotal.toLocaleString()}</p>
+            <p className="mt-2 font-serif text-3xl text-[#1E5336]">₱{cashTotal.toLocaleString()}</p>
             <p className="mt-1 text-xs text-[#6B756B]">On-site physical payments</p>
           </div>
 
-          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-5 shadow-sm">
+          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-5">
             <p className="text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">Online Collections</p>
-            <p className="mt-2 font-serif text-3xl text-blue-800">₱{onlineTotal.toLocaleString()}</p>
+            <p className="mt-2 font-serif text-3xl text-[#222222]">₱{onlineTotal.toLocaleString()}</p>
             <p className="mt-1 text-xs text-[#6B756B]">PayMongo, GCash, and Maya</p>
           </div>
         </div>
 
         {/* Filter Controls */}
-        <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#FDFBF7] p-4 border border-[#222222]/15 shadow-sm print:hidden">
+        <div className="mb-6 flex flex-col gap-4 border border-[#222222]/15 bg-[#FDFBF7] p-4 print:hidden sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-3 text-[#6B756B]" size={16} />
             <input
@@ -193,15 +164,15 @@ export default function AdminReportsPage() {
               placeholder="Search by reference, customer name, or details..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-white border border-[#222222]/20 pl-9 pr-4 py-2 text-xs outline-none focus:border-[#1E5336]"
+              className="w-full border border-[#222222]/20 bg-[#FDFBF7] py-2 pl-9 pr-4 text-xs outline-none focus:border-[#1E5336]"
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="border border-[#222222]/20 bg-white px-3 py-2 text-xs font-bold text-[#6B756B] outline-none"
+              className="border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs font-bold uppercase tracking-[0.08em] text-[#6B756B] outline-none focus:border-[#1E5336]"
             >
               <option value="All">All Categories</option>
               <option value="court_booking">Court Bookings</option>
@@ -212,7 +183,7 @@ export default function AdminReportsPage() {
             <select
               value={methodFilter}
               onChange={(e) => setMethodFilter(e.target.value)}
-              className="border border-[#222222]/20 bg-white px-3 py-2 text-xs font-bold text-[#6B756B] outline-none"
+              className="border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs font-bold uppercase tracking-[0.08em] text-[#6B756B] outline-none focus:border-[#1E5336]"
             >
               <option value="All">All Methods</option>
               <option value="cash">Cash / Pay at Venue</option>
@@ -224,59 +195,67 @@ export default function AdminReportsPage() {
         </div>
 
         {/* Transactions Table */}
-        <div className="border border-[#222222]/15 bg-[#FDFBF7] shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-[#222222]/10 flex items-center justify-between">
-            <h2 className="font-serif text-2xl text-[#1E5336]">Transaction Records</h2>
-            <span className="text-[10px] uppercase tracking-[0.14em] font-bold text-[#6B756B]">
+        <div className="overflow-hidden border border-[#222222]/15 bg-[#FDFBF7]">
+          <div className="flex items-center justify-between gap-3 border-b border-[#222222]/10 p-4">
+            <h2 className="font-serif text-2xl text-[#1E5336]">Transaction records</h2>
+            <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#6B756B]">
               Showing {filtered.length} entries
             </span>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#222222]/10 bg-[#F3F0EC] text-[#6B756B] uppercase font-bold tracking-wider">
+            <table className="w-full min-w-[920px] text-left text-xs">
+              <thead className="border-b border-[#222222]/10 bg-[#F3F0EC]/60 text-[10px] uppercase tracking-[0.12em] text-[#6B756B]">
                 <tr>
-                  <th className="p-4">Reference Code</th>
-                  <th className="p-4">Date</th>
-                  <th className="p-4">Customer Name</th>
-                  <th className="p-4">Category</th>
-                  <th className="p-4">Description</th>
-                  <th className="p-4">Payment Method</th>
-                  <th className="p-4 text-center">Status</th>
-                  <th className="p-4 text-right">Amount</th>
+                  <th className="px-4 py-3">Reference Code</th>
+                  <th className="px-4 py-3">Date</th>
+                  <th className="px-4 py-3">Customer Name</th>
+                  <th className="px-4 py-3">Category</th>
+                  <th className="px-4 py-3">Description</th>
+                  <th className="px-4 py-3">Payment Method</th>
+                  <th className="px-4 py-3 text-center">Status</th>
+                  <th className="px-4 py-3 text-right">Amount</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#222222]/10">
-                {filtered.map((tx, idx) => (
-                  <tr key={tx.id || idx} className="hover:bg-amber-50/20">
-                    <td className="p-4 font-mono font-bold text-[#1E5336]">{tx.reference}</td>
-                    <td className="p-4 text-[#6B756B]">
-                      {tx.createdAt ? new Date(tx.createdAt).toLocaleDateString() : 'Today'}
-                    </td>
-                    <td className="p-4 font-semibold text-[#222222]">{tx.customerName}</td>
-                    <td className="p-4">
-                      <span className="border border-[#222222]/20 px-2 py-0.5 text-[9px] uppercase font-bold text-[#6B756B] rounded">
-                        {tx.type === 'court_booking' ? 'Court' : tx.type === 'paddle_rental' ? 'Paddle' : tx.type}
-                      </span>
-                    </td>
-                    <td className="p-4 max-w-[200px] truncate text-[#6B756B]">{tx.description}</td>
-                    <td className="p-4 font-bold text-[#222222] uppercase text-[10px]">
-                      {tx.paymentMethod}
-                    </td>
-                    <td className="p-4 text-center">
-                      <span className={`px-2 py-0.5 text-[9px] font-bold uppercase rounded ${
-                        tx.paymentStatus === 'completed'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-amber-100 text-amber-800'
-                      }`}>
-                        {tx.paymentStatus}
-                      </span>
-                    </td>
-                    <td className="p-4 text-right font-mono font-bold text-[#1E5336]">
-                      ₱{tx.amount?.toLocaleString() || 0}
+                {filtered.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-10 text-center text-[#6B756B]">
+                      No transactions match the current filters.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  filtered.map((tx, idx) => (
+                    <tr key={tx.id || idx} className="align-top hover:bg-[#F3F0EC]/50">
+                      <td className="px-4 py-3 font-mono font-bold text-[#1E5336]">{tx.reference}</td>
+                      <td className="px-4 py-3 text-[#6B756B]">
+                        {tx.createdAt ? new Date(tx.createdAt).toLocaleDateString() : 'Today'}
+                      </td>
+                      <td className="px-4 py-3 font-semibold text-[#222222]">{tx.customerName}</td>
+                      <td className="px-4 py-3">
+                        <span className="inline-block border border-[#222222]/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-[#6B756B]">
+                          {tx.type === 'court_booking' ? 'Court' : tx.type === 'paddle_rental' ? 'Paddle' : tx.type}
+                        </span>
+                      </td>
+                      <td className="max-w-[220px] truncate px-4 py-3 text-[#6B756B]">{tx.description}</td>
+                      <td className="px-4 py-3 text-[10px] font-bold uppercase tracking-[0.08em] text-[#222222]">
+                        {tx.paymentMethod}
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        <span className={`inline-block border px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] ${
+                          tx.paymentStatus === 'completed'
+                            ? 'border-[#1E5336]/30 bg-[#1E5336]/10 text-[#1E5336]'
+                            : 'border-[#E1A728]/50 bg-[#E1A728]/10 text-[#8a6412]'
+                        }`}>
+                          {tx.paymentStatus}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono font-bold text-[#1E5336]">
+                        ₱{tx.amount?.toLocaleString() || 0}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>

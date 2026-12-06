@@ -4,6 +4,7 @@ import React, { useState } from 'react'
 import Link from 'next/link'
 import { usePickleball } from '@/context/PickleballContext'
 import { Coach, CoachingBooking, TrainingPackage } from '@/lib/data'
+import AdminPageHeader, { adminOutlineButton, adminPrimaryButton } from '@/components/admin/AdminPageHeader'
 import {
   GraduationCap,
   Users,
@@ -18,7 +19,6 @@ import {
   Star,
   Search,
   Filter,
-  ArrowLeft,
   ExternalLink,
   Award,
   DollarSign,
@@ -404,60 +404,38 @@ export default function AdminCoachingPage() {
 
   return (
     <div className="min-h-screen bg-[#F3F0EC] text-[#222222] pb-16">
-      {/* Page Header */}
-      <section className="bg-[#FDFBF7] border-b border-[#222222]/10 px-6 py-8">
-        <div className="mx-auto max-w-7xl">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <Link
-                href="/admin/dashboard"
-                className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-[#1E5336] hover:underline mb-2"
-              >
-                <ArrowLeft size={14} /> Back to Dashboard
-              </Link>
-              <div className="flex items-center gap-2">
-                <span className="text-xs uppercase tracking-[0.18em] text-[#E1A728] font-bold">
-                  Pickleball Suite
-                </span>
-                <span className="text-xs text-[#6B756B]">·</span>
-                <span className="text-xs font-semibold text-[#1E5336]">Coaching & Academy</span>
-              </div>
-              <h1 className="mt-1 font-serif text-3xl sm:text-4xl text-[#1E5336]">
-                Coaching & Lessons Management
-              </h1>
-              <p className="mt-1 text-xs text-[#6B756B]">
-                Oversee certified coaches, schedule client lessons, and monitor coaching revenue.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <Link
-                href="/pickleball/coaching"
-                className="flex items-center gap-1.5 border border-[#1E5336] bg-white px-3.5 py-2 text-xs uppercase tracking-wider font-bold text-[#1E5336] hover:bg-[#1E5336] hover:text-white transition shadow-2xs"
-              >
-                <ExternalLink size={14} />
-                <span>Public Page</span>
-              </Link>
-              <button
-                type="button"
-                onClick={handleOpenNewBooking}
-                className="flex items-center gap-1.5 border border-[#1E5336] bg-white px-3.5 py-2 text-xs uppercase tracking-wider font-bold text-[#1E5336] hover:bg-[#1E5336] hover:text-white transition shadow-2xs"
-              >
-                <Calendar size={14} />
-                <span>+ Book Client Lesson</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleOpenAddCoach}
-                className="flex items-center gap-1.5 bg-[#1E5336] px-4 py-2 text-xs uppercase tracking-wider font-bold text-white hover:bg-[#153d27] transition shadow-xs"
-              >
-                <Plus size={14} />
-                <span>Add Master Coach</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
+      <AdminPageHeader
+        eyebrow="Pickleball Suite"
+        title="Coaching & lessons"
+        description="Oversee certified coaches, schedule client lessons, and monitor coaching revenue."
+        actions={
+          <>
+            <Link
+              href="/pickleball/coaching"
+              className={adminOutlineButton}
+            >
+              <ExternalLink size={14} />
+              Public Page
+            </Link>
+            <button
+              type="button"
+              onClick={handleOpenNewBooking}
+              className={adminOutlineButton}
+            >
+              <Calendar size={14} />
+              Book Client Lesson
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenAddCoach}
+              className={adminPrimaryButton}
+            >
+              <Plus size={14} />
+              Add Master Coach
+            </button>
+          </>
+        }
+      />
 
       <div className="mx-auto max-w-7xl px-6 py-8">
         {/* Feedback Alert Banner */}
