@@ -182,44 +182,30 @@ export async function GET(req: NextRequest) {
         ]
       }
 
-      // A single aggregate query keeps this endpoint to one connection at a
-      // time. Running six Prisma counts in parallel was exhausting Supabase's
-      // session-mode pool (EMAXCONNSESSION).
-      const statsRows = await prisma.$queryRaw<
-        Array<{
-          active: number
-          archived: number
-          today: number
-          pending: number
-          unpaidVenue: number
-        }>
-      >`
-        SELECT
-          COUNT(*) FILTER (WHERE "archivedAt" IS NULL)::int AS "active",
-          COUNT(*) FILTER (WHERE "archivedAt" IS NOT NULL)::int AS "archived",
-          COUNT(*) FILTER (WHERE "archivedAt" IS NULL AND "date" = ${today})::int AS "today",
-          COUNT(*) FILTER (
-            WHERE "archivedAt" IS NULL
-              AND "status" = 'pending'
-              AND "payment" <> 'cash'
-              AND "paymentStatus" <> 'paid'
-          )::int AS "pending",
-          COUNT(*) FILTER (
-            WHERE "archivedAt" IS NULL
-              AND "payment" = 'cash'
-              AND "paymentStatus" <> 'paid'
-          )::int AS "unpaidVenue"
-        FROM "Booking"
-      `
+      // Run the counts sequentially so a single request never occupies more
+      // than one connection. Running them in parallel was exhausting
+      // Supabase's session-mode pool (EMAXCONNSESSION). Prisma's raw-query API
+      // is avoided here because it currently throws an internal TypeError with
+      // the pg driver adapter.
+      const active = await prisma.booking.count({ where: { archivedAt: null } })
+      const archivedTotal = await prisma.booking.count({ where: { archivedAt: { not: null } } })
+      const todayCount = await prisma.booking.count({
+        where: { archivedAt: null, date: today },
+      })
+      const pendingCount = await prisma.booking.count({
+        where: {
+          archivedAt: null,
+          status: 'pending',
+          payment: { not: 'cash' },
+          paymentStatus: { not: 'paid' },
+        },
+      })
+      const unpaidVenueCount = await prisma.booking.count({
+        where: { archivedAt: null, payment: 'cash', paymentStatus: { not: 'paid' } },
+      })
 
-      const row = statsRows[0]
-      const active = Number(row?.active ?? 0)
-      const archivedTotal = Number(row?.archived ?? 0)
-      const todayCount = Number(row?.today ?? 0)
-      const pendingCount = Number(row?.pending ?? 0)
-      const unpaidVenueCount = Number(row?.unpaidVenue ?? 0)
-
-      const total = await prisma.booking.count({ where })
+      const isPlainAllView = view === 'all' && !search
+      const total = isPlainAllView ? active : await prisma.booking.count({ where })
 
       const totalPages = Math.max(1, Math.ceil(total / pageSize))
       const page = Math.min(requestedPage, totalPages)
@@ -268,6 +254,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(bookings)
   } catch (err) {
     console.warn('Booking list DB error, returning empty list:', err)
+    if (req.nextUrl.searchParams.get('paginate') === '1') {
+      return NextResponse.json({ error: 'Could not load bookings' }, { status: 500 })
+    }
     return NextResponse.json([])
   }
 }

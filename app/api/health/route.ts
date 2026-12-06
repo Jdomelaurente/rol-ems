@@ -10,7 +10,7 @@ async function checkDatabase(attempts = 2) {
 
   for (let attempt = 0; attempt < attempts; attempt++) {
     try {
-      await prisma.$queryRaw`SELECT 1`
+      await prisma.booking.findFirst({ select: { id: true } })
       return
     } catch (error) {
       lastError = error
