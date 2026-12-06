@@ -210,15 +210,7 @@ export default function AdminSidebar({
           </button>
         ) : (
           <>
-            <div>
-              <BrandMark />
-              <div className="mt-1 flex items-center gap-1.5">
-                <span className="text-[9px] uppercase tracking-[0.2em] text-[#E1A728] font-bold">
-                  {role === 'super_admin' ? 'Super Admin' : role === 'pickleball_admin' ? 'Pickleball Admin' : 'Staff'}
-                </span>
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
-              </div>
-            </div>
+            <BrandMark />
             <button
               onClick={onToggle}
               aria-label="Collapse sidebar"
