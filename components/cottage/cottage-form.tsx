@@ -681,7 +681,7 @@ export default function CottageBookingForm({
                   <span>{eventDetails || '—'}</span>
                 </div>
               )}
-              {kind === 'event' && selectedAddons.length > 0 && (
+              {selectedAddons.length > 0 && (
                 <div className="px-4 py-3 text-sm">
                   <span className="text-[#6B756B]">Add-ons</span>
                   <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
@@ -754,7 +754,7 @@ export default function CottageBookingForm({
             <div className="mt-6 w-full max-w-sm border border-[#222222]/15 p-4 text-left text-sm">
               <div className="flex justify-between py-1"><span className="text-[#6B756B]">Reference</span><span className="font-bold text-[#1E5336]">{confirmedRef}</span></div>
               <div className="flex justify-between py-1"><span className="text-[#6B756B]">Booking</span><span>{kind === 'event' ? 'Event' : bookingType === 'day' ? 'Day rental' : `Overnight · ${nights} night${nights > 1 ? 's' : ''}`}</span></div>
-              {kind === 'event' && selectedAddons.length > 0 && (
+              {selectedAddons.length > 0 && (
                 <div className="flex justify-between py-1"><span className="text-[#6B756B]">Add-ons</span><span>{formatAddOns()}</span></div>
               )}
               <div className="flex justify-between py-1"><span className="text-[#6B756B]">Guest</span><span>{name}</span></div>

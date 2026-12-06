@@ -51,6 +51,10 @@ export const defaultCatalog: CottageCatalog = {
     { id: 'karaoke', name: 'Karaoke machine', detail: 'Videoke with speakers + mics', price: 500, unit: 'per stay', active: true },
     { id: 'beach-tables', name: 'Table & chairs', detail: 'Outdoor table + 4 chairs', price: 250, unit: 'per stay', active: true },
     { id: 'pocket-wifi', name: 'Pocket Wi-Fi', detail: 'Portable hotspot for the stay', price: 200, unit: 'per stay', active: true },
+    { id: 'food-drinks', name: 'Food & drinks', detail: 'Resort menu favourites & refreshments — staff confirms your selection', price: 150, unit: 'per person', active: true },
+    { id: 'breakfast-platter', name: 'Breakfast platter', detail: 'Filipino silog breakfast with coffee or juice', price: 250, unit: 'per person', active: true },
+    { id: 'grilled-platter', name: 'Grilled platter to share', detail: 'Grilled seafood & pork platter with rice', price: 350, unit: 'per platter', active: true },
+    { id: 'refreshing-drinks', name: 'Refreshing drinks', detail: 'Buko juice, calamansi cooler & soft drinks', price: 150, unit: 'per person', active: true },
   ],
   eventAddOns: [
     { id: 'chairs', name: 'Folding chairs', detail: 'Stackable chairs for guests', price: 50, unit: 'each / day', active: true },
@@ -60,6 +64,9 @@ export const defaultCatalog: CottageCatalog = {
     { id: 'sound', name: 'Sound system', detail: 'Speakers + mic setup', price: 2500, unit: 'per event', active: true },
     { id: 'gen-set', name: 'Generator', detail: 'Backup power generator', price: 2000, unit: 'per event', active: true },
     { id: 'catering', name: 'Catering service', detail: 'Full package, quote on request', price: 0, unit: 'quote', active: true },
+    { id: 'food-drinks-event', name: 'Food & drinks', detail: 'Resort menu favourites & refreshments for guests — staff confirms your selection', price: 150, unit: 'per person', active: true },
+    { id: 'cocktails', name: 'Cocktails', detail: 'Assorted cocktails & bar setup for your event', price: 250, unit: 'per event', active: true },
+    { id: 'drinks-package', name: 'Drinks package', detail: 'Soft drinks, juices & refreshments for guests', price: 150, unit: 'per person', active: true },
   ],
 }
 
