@@ -4,10 +4,13 @@ import React, { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { usePickleball } from '@/context/PickleballContext'
 import { QueuePair, QueueMatchup, OpponentHistoryRecord } from '@/lib/data'
+import AdminPageHeader, {
+  adminOutlineButton,
+  adminPrimaryButton,
+} from '@/components/admin/AdminPageHeader'
 import {
   Users,
   Plus,
-  ArrowLeft,
   Calendar,
   Clock,
   Edit,
@@ -378,99 +381,69 @@ export default function AdminPickleballQueuePage() {
 
   return (
     <div className="min-h-screen bg-[#F3F0EC] text-[#222222] pb-16">
-      {/* Header Banner */}
-      <section className="bg-[#FDFBF7] border-b border-[#222222]/10 px-6 py-8">
-        <div className="mx-auto max-w-7xl">
-          <Link
-            href="/admin/dashboard"
-            className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-[#1E5336] hover:underline mb-2"
-          >
-            <ArrowLeft size={14} /> Back to Dashboard
-          </Link>
-
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs uppercase tracking-[0.18em] text-[#E1A728] font-bold">
-                  Pickleball Suite
-                </span>
-                <span className="text-xs text-[#6B756B]">·</span>
-                <span className="text-xs font-semibold text-[#1E5336]">Owner & Admin Matchmaking</span>
-              </div>
-              <h1 className="mt-1 font-serif text-3xl sm:text-4xl text-[#1E5336]">
-                Pickleball Queue & Matchmaking
-              </h1>
-              <p className="mt-1 text-xs text-[#6B756B]">
-                Control player shuffling, random pairing, opponent matchmaking with historical avoidance, live court scheduling, and dynamic leaderboards.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href="/admin/open-play"
-                className="flex items-center gap-1.5 border border-[#1E5336]/30 bg-white px-3.5 py-2 text-xs uppercase tracking-wider font-bold text-[#1E5336] hover:bg-stone-50 transition shadow-2xs"
-              >
-                <span>Court Availability →</span>
-              </Link>
-              <Link
-                href="/pickleball/tournament/queue"
-                className="flex items-center gap-1.5 border border-[#1E5336] bg-[#1E5336] px-3.5 py-2 text-xs uppercase tracking-wider font-bold text-white hover:bg-[#153b26] transition shadow-xs"
-              >
-                <ExternalLink size={14} />
-                <span>User Public Board</span>
-              </Link>
-            </div>
-          </div>
-
-          {/* 6 Core Tabs Navigation */}
-          <div className="mt-6 flex flex-wrap gap-2 border-t border-[#222222]/10 pt-4">
-            {[
-              { id: 'queue', label: '1. Player Queue', count: aiQueuePlayers.length, icon: Users },
-              { id: 'shuffle-pairs', label: '2. Shuffle Pairs', count: workingPairs.length, icon: Shuffle },
-              { id: 'shuffle-opponents', label: '3. Shuffle Opponents', count: workingMatchups.length, icon: Swords },
-              { id: 'match-management', label: '4. Match Management', count: queueMatchups.length, icon: PlayCircle },
-              { id: 'match-history', label: '5. Match History', count: opponentHistory.length, icon: Trophy },
-              { id: 'leaderboard', label: '6. Leaderboard (Top 1–100)', count: leaderboard.length, icon: Medal },
-            ].map(({ id, label, count, icon: Icon }) => (
-              <button
-                key={id}
-                onClick={() => setActiveTab(id as TabType)}
-                className={`flex items-center gap-2 px-3.5 py-2 text-xs font-bold uppercase tracking-wider border rounded-md transition ${
-                  activeTab === id
-                    ? 'bg-[#1E5336] text-white border-[#1E5336] shadow-xs'
-                    : 'bg-white text-[#1E5336] border-[#1E5336]/25 hover:border-[#1E5336] hover:bg-stone-50'
-                }`}
-              >
-                <Icon size={14} />
-                <span>{label}</span>
-                {count !== undefined && (
-                  <span
-                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${
-                      activeTab === id ? 'bg-white/20 text-white' : 'bg-[#1E5336]/10 text-[#1E5336]'
-                    }`}
-                  >
-                    {count}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
+      <AdminPageHeader
+        eyebrow="Pickleball Suite"
+        title="Pickleball queue"
+        description="Control player shuffling, pairing, court scheduling, and live matchmaking."
+        actions={
+          <>
+            <Link href="/admin/open-play" className={adminOutlineButton}>
+              <span>Court Availability →</span>
+            </Link>
+            <Link href="/pickleball/tournament/queue" className={adminPrimaryButton}>
+              <ExternalLink size={14} />
+              <span>User Public Board</span>
+            </Link>
+          </>
+        }
+      />
 
       <div className="mx-auto max-w-7xl px-6 py-8">
+        {/* Tab Navigation */}
+        <div className="mb-6 flex flex-wrap gap-2 border-b border-[#222222]/10 pb-4">
+          {[
+            { id: 'queue', label: '1. Player Queue', count: aiQueuePlayers.length, icon: Users },
+            { id: 'shuffle-pairs', label: '2. Shuffle Pairs', count: workingPairs.length, icon: Shuffle },
+            { id: 'shuffle-opponents', label: '3. Shuffle Opponents', count: workingMatchups.length, icon: Swords },
+            { id: 'match-management', label: '4. Match Management', count: queueMatchups.length, icon: PlayCircle },
+            { id: 'match-history', label: '5. Match History', count: opponentHistory.length, icon: Trophy },
+            { id: 'leaderboard', label: '6. Leaderboard (Top 1–100)', count: leaderboard.length, icon: Medal },
+          ].map(({ id, label, count, icon: Icon }) => (
+            <button
+              key={id}
+              onClick={() => setActiveTab(id as TabType)}
+              className={`flex items-center gap-2 border px-3.5 py-2 text-[10px] font-bold uppercase tracking-[0.12em] transition ${
+                activeTab === id
+                  ? 'border-[#1E5336] bg-[#1E5336] text-[#FDFBF7]'
+                  : 'border-[#222222]/15 bg-[#FDFBF7] text-[#6B756B] hover:border-[#1E5336] hover:text-[#1E5336]'
+              }`}
+            >
+              <Icon size={14} />
+              <span>{label}</span>
+              {count !== undefined && (
+                <span
+                  className={`px-1.5 py-0.5 text-[9px] font-bold ${
+                    activeTab === id ? 'bg-[#FDFBF7]/20 text-white' : 'bg-[#1E5336]/10 text-[#1E5336]'
+                  }`}
+                >
+                  {count}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
         {/* Feedback Alert Notifications */}
         {feedback && (
           <div
-            className={`mb-6 flex items-start justify-between gap-3 rounded-lg border p-4 text-xs shadow-sm ${
+            className={`mb-6 flex items-start justify-between gap-3 border p-4 text-xs ${
               feedback.type === 'success'
-                ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
-                : 'border-rose-300 bg-rose-50 text-rose-900'
+                ? 'border-[#1E5336]/30 bg-[#1E5336]/10 text-[#1E5336]'
+                : 'border-rose-500/30 bg-rose-50 text-rose-700'
             }`}
           >
             <div className="flex items-center gap-2">
               {feedback.type === 'success' ? (
-                <CheckCircle2 size={16} className="text-emerald-700 shrink-0" />
+                <CheckCircle2 size={16} className="text-[#1E5336] shrink-0" />
               ) : (
                 <AlertCircle size={16} className="text-rose-700 shrink-0" />
               )}
@@ -492,9 +465,9 @@ export default function AdminPickleballQueuePage() {
         {activeTab === 'queue' && (
           <div className="grid gap-8 lg:grid-cols-3">
             <div className="lg:col-span-2 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-[#FDFBF7] p-4 rounded-xl border border-[#222222]/15 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-[#FDFBF7] p-4  border border-[#222222]/15 ">
                 <div>
-                  <h2 className="font-serif text-2xl text-[#1E5336]">
+                  <h2 className="font-serif text-xl text-[#1E5336]">
                     Registered Player Queue ({aiQueuePlayers.length})
                   </h2>
                   <p className="text-xs text-[#6B756B]">
@@ -507,7 +480,7 @@ export default function AdminPickleballQueuePage() {
                     type="button"
                     onClick={handleConfirmResetQueue}
                     disabled={aiQueuePlayers.length === 0}
-                    className="border border-rose-300 bg-white px-3 py-1.5 text-xs font-bold uppercase text-rose-700 rounded hover:bg-rose-50 transition flex items-center gap-1 disabled:opacity-40"
+                    className="flex items-center gap-1 border border-rose-500/40 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-rose-700 transition hover:bg-rose-700 hover:text-white disabled:opacity-40"
                     title="Clear all waiting queue players"
                   >
                     <Trash2 size={13} />
@@ -523,7 +496,7 @@ export default function AdminPickleballQueuePage() {
                         setSelectedQueuePlayerIds(aiQueuePlayers.map((p) => p.id))
                       }
                     }}
-                    className="border border-[#1E5336] bg-white px-3 py-1.5 text-xs font-bold uppercase text-[#1E5336] rounded hover:bg-[#1E5336] hover:text-white transition"
+                    className="border border-[#1E5336] bg-[#FDFBF7] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#1E5336] transition hover:bg-[#1E5336] hover:text-[#FDFBF7]"
                   >
                     {selectedQueuePlayerIds.length === aiQueuePlayers.length ? 'Deselect All' : 'Select All'}
                   </button>
@@ -531,7 +504,7 @@ export default function AdminPickleballQueuePage() {
                   <button
                     type="button"
                     onClick={() => setActiveTab('shuffle-pairs')}
-                    className="bg-[#1E5336] px-4 py-1.5 text-xs font-bold uppercase text-white rounded hover:bg-[#153b26] transition shadow-xs flex items-center gap-1.5"
+                    className="flex items-center gap-1.5 bg-[#1E5336] px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#FDFBF7] transition hover:bg-[#153d27]"
                   >
                     <Shuffle size={13} />
                     <span>Go to Shuffle Pairs →</span>
@@ -547,19 +520,19 @@ export default function AdminPickleballQueuePage() {
                   placeholder="Filter players by name or partner..."
                   value={queueSearchQuery}
                   onChange={(e) => setQueueSearchQuery(e.target.value)}
-                  className="w-full rounded-md border border-[#222222]/20 bg-white py-2 pl-9 pr-3 text-xs outline-none focus:border-[#1E5336]"
+                  className="w-full  border border-[#222222]/20 bg-[#FDFBF7] py-2 pl-9 pr-3 text-xs outline-none focus:border-[#1E5336]"
                 />
               </div>
 
               {/* Players Table */}
-              <div className="rounded-xl border border-[#222222]/15 bg-[#FDFBF7] p-4 shadow-sm overflow-x-auto">
+              <div className=" border border-[#222222]/15 bg-[#FDFBF7] p-4  overflow-x-auto">
                 {filteredQueuePlayers.length === 0 ? (
                   <div className="p-8 text-center text-xs text-[#6B756B]">
                     No players found in queue. Add players using the form on the right.
                   </div>
                 ) : (
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-[#222222]/10 text-[10px] uppercase tracking-wider font-extrabold text-[#6B756B]">
+                    <thead className="border-b border-[#222222]/10 bg-[#F3F0EC]/60 text-[10px] uppercase tracking-[0.12em] text-[#6B756B]">
                       <tr>
                         <th className="py-2.5 px-2 w-8">Sel</th>
                         <th className="py-2.5 px-3">Player Name</th>
@@ -574,7 +547,7 @@ export default function AdminPickleballQueuePage() {
                       {filteredQueuePlayers.map((player) => {
                         const isSelected = selectedQueuePlayerIds.includes(player.id)
                         return (
-                          <tr key={player.id} className="hover:bg-black/2 transition">
+                          <tr key={player.id} className="hover:bg-[#F3F0EC]/50 transition">
                             <td className="py-2.5 px-2">
                               <input
                                 type="checkbox"
@@ -586,7 +559,7 @@ export default function AdminPickleballQueuePage() {
                                     setSelectedQueuePlayerIds((prev) => prev.filter((id) => id !== player.id))
                                   }
                                 }}
-                                className="h-4 w-4 rounded accent-[#1E5336]"
+                                className="h-4 w-4 accent-[#1E5336]"
                               />
                             </td>
                             <td className="py-2.5 px-3 font-bold text-[#222222]">
@@ -602,7 +575,7 @@ export default function AdminPickleballQueuePage() {
                                         context: 'Queue Player Verified ID',
                                       })
                                     }
-                                    className="inline-flex items-center gap-0.5 rounded bg-emerald-100 px-1 py-0.2 text-[9px] font-bold text-emerald-800 hover:bg-emerald-200"
+                                    className="inline-flex items-center gap-0.5 border border-[#1E5336]/30 bg-[#1E5336]/10 px-1 py-0.5 text-[9px] font-bold text-[#1E5336] hover:bg-[#1E5336]/20"
                                     title="View verified Government ID"
                                   >
                                     <ShieldCheck size={10} /> View ID
@@ -612,7 +585,7 @@ export default function AdminPickleballQueuePage() {
                             </td>
                             <td className="py-2.5 px-3">
                               {player.pairNumber ? (
-                                <span className="rounded bg-[#1E5336]/10 px-2 py-0.5 text-[10px] font-bold text-[#1E5336]">
+                                <span className="border border-[#1E5336]/30 bg-[#1E5336]/10 px-2 py-0.5 text-[10px] font-bold text-[#1E5336]">
                                   Pair #{player.pairNumber} {player.partnerName ? `(${player.partnerName})` : ''}
                                 </span>
                               ) : (
@@ -624,15 +597,15 @@ export default function AdminPickleballQueuePage() {
                                 <button
                                   type="button"
                                   onClick={() => adjustPlayerWins(player.id, -1)}
-                                  className="h-5 w-5 rounded bg-gray-200 font-bold hover:bg-gray-300"
+                                  className="h-5 w-5 border border-[#222222]/20 bg-[#FDFBF7] font-bold text-[#6B756B] hover:border-[#1E5336] hover:text-[#1E5336]"
                                 >
                                   -
                                 </button>
-                                <span className="w-5 text-emerald-800 font-mono font-bold">{player.wins}</span>
+                                <span className="w-5 text-[#1E5336] font-mono font-bold">{player.wins}</span>
                                 <button
                                   type="button"
                                   onClick={() => adjustPlayerWins(player.id, 1)}
-                                  className="h-5 w-5 rounded bg-emerald-700 text-white font-bold hover:bg-emerald-800"
+                                  className="h-5 w-5 border border-[#1E5336] bg-[#1E5336] text-white font-bold hover:bg-[#153d27]"
                                 >
                                   +
                                 </button>
@@ -643,15 +616,15 @@ export default function AdminPickleballQueuePage() {
                                 <button
                                   type="button"
                                   onClick={() => adjustPlayerLosses(player.id, -1)}
-                                  className="h-5 w-5 rounded bg-gray-200 font-bold hover:bg-gray-300"
+                                  className="h-5 w-5 border border-[#222222]/20 bg-[#FDFBF7] font-bold text-[#6B756B] hover:border-[#1E5336] hover:text-[#1E5336]"
                                 >
                                   -
                                 </button>
-                                <span className="w-5 text-rose-800 font-mono font-bold">{player.losses}</span>
+                                <span className="w-5 text-rose-700 font-mono font-bold">{player.losses}</span>
                                 <button
                                   type="button"
                                   onClick={() => adjustPlayerLosses(player.id, 1)}
-                                  className="h-5 w-5 rounded bg-rose-600 text-white font-bold hover:bg-rose-700"
+                                  className="h-5 w-5 border border-rose-500/40 bg-rose-50 text-rose-700 font-bold hover:bg-rose-700 hover:text-white"
                                 >
                                   +
                                 </button>
@@ -659,12 +632,12 @@ export default function AdminPickleballQueuePage() {
                             </td>
                             <td className="py-2.5 px-3">
                               <span
-                                className={`rounded px-2 py-0.5 text-[9px] font-bold uppercase ${
+                                className={`border px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] ${
                                   player.status === 'in-match' || player.status === 'playing'
-                                    ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                                    ? 'border-[#E1A728]/50 bg-[#E1A728]/10 text-[#8a6412]'
                                     : player.status === 'completed'
-                                    ? 'bg-stone-200 text-stone-700'
-                                    : 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                                    ? 'border-[#222222]/15 bg-[#F3F0EC]/60 text-[#6B756B]'
+                                    : 'border-[#1E5336]/30 bg-[#1E5336]/10 text-[#1E5336]'
                                 }`}
                               >
                                 {player.status || 'waiting'}
@@ -674,7 +647,7 @@ export default function AdminPickleballQueuePage() {
                               <button
                                 type="button"
                                 onClick={() => removePlayerFromAIQueue(player.id)}
-                                className="text-rose-600 hover:text-rose-800 text-[10px] font-bold uppercase"
+                                className="border border-rose-500/40 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-rose-700 hover:bg-rose-700 hover:text-white"
                               >
                                 Remove
                               </button>
@@ -689,7 +662,7 @@ export default function AdminPickleballQueuePage() {
             </div>
 
             {/* Quick Add Player to Queue Form */}
-            <div className="rounded-xl border border-[#222222]/15 bg-[#FDFBF7] p-6 shadow-sm h-fit">
+            <div className=" border border-[#222222]/15 bg-[#FDFBF7] p-6  h-fit">
               <h3 className="font-serif text-xl text-[#1E5336] mb-1">Add Player to Queue</h3>
               <p className="text-xs text-[#6B756B] mb-4">
                 Register a new walk-in or phone-in participant into the active rotation.
@@ -723,7 +696,7 @@ export default function AdminPickleballQueuePage() {
                     placeholder="e.g. Maria Santos"
                     value={queuePlayerName}
                     onChange={(e) => setQueuePlayerName(e.target.value)}
-                    className="w-full rounded border border-[#222222]/20 p-2.5 bg-white outline-none focus:border-[#1E5336]"
+                    className="w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs outline-none focus:border-[#1E5336]"
                   />
                 </div>
 
@@ -735,7 +708,7 @@ export default function AdminPickleballQueuePage() {
                       min="0"
                       value={queuePlayerWins}
                       onChange={(e) => setQueuePlayerWins(parseInt(e.target.value) || 0)}
-                      className="w-full rounded border border-[#222222]/20 p-2.5 bg-white outline-none focus:border-[#1E5336]"
+                      className="w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs outline-none focus:border-[#1E5336]"
                     />
                   </div>
                   <div>
@@ -745,7 +718,7 @@ export default function AdminPickleballQueuePage() {
                       min="0"
                       value={queuePlayerLosses}
                       onChange={(e) => setQueuePlayerLosses(parseInt(e.target.value) || 0)}
-                      className="w-full rounded border border-[#222222]/20 p-2.5 bg-white outline-none focus:border-[#1E5336]"
+                      className="w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs outline-none focus:border-[#1E5336]"
                     />
                   </div>
                 </div>
@@ -759,13 +732,13 @@ export default function AdminPickleballQueuePage() {
                     placeholder="Partner name if pre-paired"
                     value={queueFixedPartner}
                     onChange={(e) => setQueueFixedPartner(e.target.value)}
-                    className="w-full rounded border border-[#222222]/20 p-2.5 bg-white outline-none focus:border-[#1E5336]"
+                    className="w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs outline-none focus:border-[#1E5336]"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  className="w-full rounded bg-[#1E5336] py-3 text-xs font-bold uppercase tracking-wider text-white hover:bg-[#153b26] transition shadow-xs"
+                  className="w-full bg-[#1E5336] px-4 py-2.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#FDFBF7] transition hover:bg-[#153d27]"
                 >
                   + Add Player to Queue
                 </button>
@@ -779,12 +752,12 @@ export default function AdminPickleballQueuePage() {
             ========================================================================= */}
         {activeTab === 'shuffle-pairs' && (
           <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-[#222222]/15 bg-[#FDFBF7] p-5 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4  border border-[#222222]/15 bg-[#FDFBF7] p-5 ">
               <div>
                 <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-[#E1A728]">
                   Automated Random Pairing
                 </span>
-                <h2 className="font-serif text-2xl text-[#1E5336]">
+                <h2 className="font-serif text-xl text-[#1E5336]">
                   Shuffle Pairs & Team Assignments
                 </h2>
                 <p className="text-xs text-[#6B756B]">
@@ -797,7 +770,7 @@ export default function AdminPickleballQueuePage() {
                   type="button"
                   onClick={handleExecuteShufflePairs}
                   disabled={isLoading}
-                  className="flex items-center gap-1.5 rounded bg-[#E1A728] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-black hover:bg-[#c99522] transition shadow-xs disabled:opacity-50"
+                  className="flex items-center gap-1.5 border border-[#1E5336] bg-[#FDFBF7] px-4 py-2.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#1E5336] transition hover:bg-[#1E5336] hover:text-[#FDFBF7] disabled:opacity-50"
                 >
                   <Shuffle size={14} />
                   <span>Shuffle Pairs</span>
@@ -807,7 +780,7 @@ export default function AdminPickleballQueuePage() {
                   type="button"
                   onClick={handleConfirmSavePairs}
                   disabled={isLoading || workingPairs.length === 0}
-                  className="flex items-center gap-1.5 rounded bg-[#1E5336] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white hover:bg-[#153b26] transition shadow-xs disabled:opacity-50"
+                  className="flex items-center gap-1.5 bg-[#1E5336] px-4 py-2.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#FDFBF7] transition hover:bg-[#153d27] disabled:opacity-50"
                 >
                   <Save size={14} />
                   <span>Save Pairs to Supabase</span>
@@ -817,17 +790,17 @@ export default function AdminPickleballQueuePage() {
 
             {/* Odd player waiting list alert */}
             {waitingListPlayer && (
-              <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs flex items-center justify-between shadow-2xs">
-                <div className="flex items-center gap-2.5 text-amber-900">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-200 font-bold">
+              <div className=" border border-[#E1A728]/50 bg-[#E1A728]/10 p-4 text-xs flex items-center justify-between ">
+                <div className="flex items-center gap-2.5 text-[#8a6412]">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#E1A728]/20 font-bold">
                     ⏳
                   </span>
                   <div>
                     <span className="font-bold">Odd Player on Waiting List: </span>
-                    <strong className="underline text-amber-950">{waitingListPlayer}</strong> will sit out this rotation or pair with the next joiner.
+                    <strong className="underline text-[#8a6412]">{waitingListPlayer}</strong> will sit out this rotation or pair with the next joiner.
                   </div>
                 </div>
-                <span className="rounded bg-amber-200 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-900">
+                <span className="border border-[#E1A728]/50 bg-[#E1A728]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[#8a6412]">
                   Waiting Next Turn
                 </span>
               </div>
@@ -835,7 +808,7 @@ export default function AdminPickleballQueuePage() {
 
             {/* Generated Pairs Cards & Table */}
             {workingPairs.length === 0 ? (
-              <div className="rounded-xl border-2 border-dashed border-[#222222]/20 bg-[#FDFBF7] p-12 text-center text-[#6B756B]">
+              <div className=" border-2 border-dashed border-[#222222]/20 bg-[#FDFBF7] p-12 text-center text-[#6B756B]">
                 <Shuffle size={36} className="mx-auto text-[#E1A728] mb-2" />
                 <h3 className="font-serif text-lg font-bold text-[#1E5336]">No Pairs Generated Yet</h3>
                 <p className="text-xs mt-1">
@@ -847,13 +820,13 @@ export default function AdminPickleballQueuePage() {
                 {workingPairs.map((pair, idx) => (
                   <div
                     key={pair.id || idx}
-                    className="rounded-xl border border-[#222222]/15 bg-[#FDFBF7] p-4 shadow-sm space-y-3"
+                    className=" border border-[#222222]/15 bg-[#FDFBF7] p-4  space-y-3"
                   >
                     <div className="flex items-center justify-between border-b border-[#222222]/10 pb-2">
-                      <span className="rounded bg-[#1E5336] px-2.5 py-0.5 text-xs font-black uppercase text-white">
+                      <span className="border border-[#1E5336] bg-[#1E5336] px-2.5 py-0.5 text-xs font-black uppercase text-[#FDFBF7]">
                         Pair #{pair.pairNumber}
                       </span>
-                      <span className="rounded bg-emerald-100 px-2 py-0.5 text-[9px] font-bold uppercase text-emerald-800">
+                      <span className="border border-[#1E5336]/30 bg-[#1E5336]/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-[#1E5336]">
                         {pair.status}
                       </span>
                     </div>
@@ -865,7 +838,7 @@ export default function AdminPickleballQueuePage() {
                           type="text"
                           value={pair.player1}
                           onChange={(e) => handleUpdatePairPlayer(pair.id, 'player1', e.target.value)}
-                          className="w-full rounded border border-[#222222]/15 bg-white p-2 text-xs font-bold outline-none focus:border-[#1E5336]"
+                          className="w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs font-bold outline-none focus:border-[#1E5336]"
                         />
                       </div>
                       <div>
@@ -874,7 +847,7 @@ export default function AdminPickleballQueuePage() {
                           type="text"
                           value={pair.player2}
                           onChange={(e) => handleUpdatePairPlayer(pair.id, 'player2', e.target.value)}
-                          className="w-full rounded border border-[#222222]/15 bg-white p-2 text-xs font-bold outline-none focus:border-[#1E5336]"
+                          className="w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs font-bold outline-none focus:border-[#1E5336]"
                         />
                       </div>
                       <div>
@@ -882,7 +855,7 @@ export default function AdminPickleballQueuePage() {
                         <select
                           value={pair.court || 'Court 1'}
                           onChange={(e) => handleUpdatePairCourt(pair.id, e.target.value)}
-                          className="w-full rounded border border-[#222222]/15 bg-white p-2 text-xs font-semibold outline-none focus:border-[#1E5336]"
+                          className="w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs font-semibold outline-none focus:border-[#1E5336]"
                         >
                           <option value="Court 1">Court 1</option>
                           <option value="Court 2">Court 2</option>
@@ -902,12 +875,12 @@ export default function AdminPickleballQueuePage() {
             ========================================================================= */}
         {activeTab === 'shuffle-opponents' && (
           <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-[#222222]/15 bg-[#FDFBF7] p-5 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4  border border-[#222222]/15 bg-[#FDFBF7] p-5 ">
               <div>
                 <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-[#E1A728]">
                   Intelligent Opponent Matching
                 </span>
-                <h2 className="font-serif text-2xl text-[#1E5336]">
+                <h2 className="font-serif text-xl text-[#1E5336]">
                   Shuffle Opponents & Match Schedule
                 </h2>
                 <p className="text-xs text-[#6B756B]">
@@ -920,7 +893,7 @@ export default function AdminPickleballQueuePage() {
                   type="button"
                   onClick={handleExecuteShuffleOpponents}
                   disabled={isLoading}
-                  className="flex items-center gap-1.5 rounded bg-[#E1A728] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-black hover:bg-[#c99522] transition shadow-xs disabled:opacity-50"
+                  className="flex items-center gap-1.5 border border-[#1E5336] bg-[#FDFBF7] px-4 py-2.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#1E5336] transition hover:bg-[#1E5336] hover:text-[#FDFBF7] disabled:opacity-50"
                 >
                   <Swords size={14} />
                   <span>Shuffle Opponents</span>
@@ -930,7 +903,7 @@ export default function AdminPickleballQueuePage() {
                   type="button"
                   onClick={handleConfirmSaveMatchups}
                   disabled={isLoading || workingMatchups.length === 0}
-                  className="flex items-center gap-1.5 rounded bg-[#1E5336] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white hover:bg-[#153b26] transition shadow-xs disabled:opacity-50"
+                  className="flex items-center gap-1.5 bg-[#1E5336] px-4 py-2.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#FDFBF7] transition hover:bg-[#153d27] disabled:opacity-50"
                 >
                   <Save size={14} />
                   <span>Save Matchups to Supabase</span>
@@ -940,17 +913,17 @@ export default function AdminPickleballQueuePage() {
 
             {/* Bye Team Alert */}
             {byeTeamNotice && (
-              <div className="rounded-xl border border-blue-300 bg-blue-50 p-4 text-xs flex items-center justify-between shadow-2xs">
-                <div className="flex items-center gap-2.5 text-blue-900">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-200 font-bold">
+              <div className=" border border-[#222222]/15 bg-[#F3F0EC]/60 p-4 text-xs flex items-center justify-between ">
+                <div className="flex items-center gap-2.5 text-[#6B756B]">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#222222]/10 font-bold">
                     ☕
                   </span>
                   <div>
                     <span className="font-bold">Bye Rotation: </span>
-                    <strong className="underline text-blue-950">{byeTeamNotice}</strong> has a bye this round and will be prioritized in the next shuffle.
+                    <strong className="underline text-[#222222]">{byeTeamNotice}</strong> has a bye this round and will be prioritized in the next shuffle.
                   </div>
                 </div>
-                <span className="rounded bg-blue-200 px-2 py-0.5 text-[10px] font-bold uppercase text-blue-900">
+                <span className="border border-[#222222]/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[#6B756B]">
                   Bye Round
                 </span>
               </div>
@@ -958,7 +931,7 @@ export default function AdminPickleballQueuePage() {
 
             {/* Matchups Table */}
             {workingMatchups.length === 0 ? (
-              <div className="rounded-xl border-2 border-dashed border-[#222222]/20 bg-[#FDFBF7] p-12 text-center text-[#6B756B]">
+              <div className=" border-2 border-dashed border-[#222222]/20 bg-[#FDFBF7] p-12 text-center text-[#6B756B]">
                 <Swords size={36} className="mx-auto text-[#E1A728] mb-2" />
                 <h3 className="font-serif text-lg font-bold text-[#1E5336]">No Matchups Scheduled Yet</h3>
                 <p className="text-xs mt-1">
@@ -966,9 +939,9 @@ export default function AdminPickleballQueuePage() {
                 </p>
               </div>
             ) : (
-              <div className="rounded-xl border border-[#222222]/15 bg-[#FDFBF7] p-5 shadow-sm overflow-x-auto">
+              <div className=" border border-[#222222]/15 bg-[#FDFBF7] p-5  overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#222222]/10 text-[10px] uppercase tracking-wider font-extrabold text-[#6B756B]">
+                  <thead className="border-b border-[#222222]/10 bg-[#F3F0EC]/60 text-[10px] uppercase tracking-[0.12em] text-[#6B756B]">
                     <tr>
                       <th className="py-3 px-3">Match</th>
                       <th className="py-3 px-4">Team A</th>
@@ -981,9 +954,9 @@ export default function AdminPickleballQueuePage() {
                   </thead>
                   <tbody className="divide-y divide-[#222222]/10 font-medium">
                     {workingMatchups.map((match) => (
-                      <tr key={match.id} className="hover:bg-black/2 transition">
+                      <tr key={match.id} className="hover:bg-[#F3F0EC]/50 transition">
                         <td className="py-3 px-3">
-                          <span className="rounded bg-[#1E5336] px-2 py-1 text-xs font-black text-white">
+                          <span className="border border-[#1E5336] bg-[#1E5336] px-2 py-1 text-xs font-black text-[#FDFBF7]">
                             Match #{match.matchNumber}
                           </span>
                         </td>
@@ -1009,7 +982,7 @@ export default function AdminPickleballQueuePage() {
                           {match.time}
                         </td>
                         <td className="py-3 px-3">
-                          <span className="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-900">
+                          <span className="border border-[#1E5336]/30 bg-[#1E5336]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[#1E5336]">
                             {match.status}
                           </span>
                         </td>
@@ -1027,12 +1000,12 @@ export default function AdminPickleballQueuePage() {
             ========================================================================= */}
         {activeTab === 'match-management' && (
           <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-[#222222]/15 bg-[#FDFBF7] p-5 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4  border border-[#222222]/15 bg-[#FDFBF7] p-5 ">
               <div>
                 <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-[#E1A728]">
                   Court Operations & Scoring
                 </span>
-                <h2 className="font-serif text-2xl text-[#1E5336]">
+                <h2 className="font-serif text-xl text-[#1E5336]">
                   Match Management & Live Score Entry
                 </h2>
                 <p className="text-xs text-[#6B756B]">
@@ -1044,7 +1017,7 @@ export default function AdminPickleballQueuePage() {
                 <select
                   value={matchStatusFilter}
                   onChange={(e) => setMatchStatusFilter(e.target.value)}
-                  className="rounded border border-[#222222]/20 bg-white px-3 py-2 text-xs font-bold text-[#1E5336] outline-none"
+                  className="border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs font-bold text-[#1E5336] outline-none"
                 >
                   <option value="all">All Match Statuses</option>
                   <option value="ready">Ready</option>
@@ -1057,7 +1030,7 @@ export default function AdminPickleballQueuePage() {
 
             {/* Match Cards Grid */}
             {filteredMatchups.length === 0 ? (
-              <div className="rounded-xl border-2 border-dashed border-[#222222]/20 bg-[#FDFBF7] p-12 text-center text-[#6B756B]">
+              <div className=" border-2 border-dashed border-[#222222]/20 bg-[#FDFBF7] p-12 text-center text-[#6B756B]">
                 <PlayCircle size={36} className="mx-auto text-[#E1A728] mb-2" />
                 <h3 className="font-serif text-lg font-bold text-[#1E5336]">No Matches Scheduled</h3>
                 <p className="text-xs mt-1">
@@ -1073,9 +1046,9 @@ export default function AdminPickleballQueuePage() {
                   return (
                     <div
                       key={match.id}
-                      className={`rounded-xl border p-5 shadow-sm space-y-4 bg-white ${
+                      className={` border p-5  space-y-4 bg-[#FDFBF7] ${
                         isCompleted
-                          ? 'border-emerald-300 bg-emerald-50/20'
+                          ? 'border-[#1E5336]/30'
                           : isOngoing
                           ? 'border-[#E1A728] ring-2 ring-[#E1A728]/10'
                           : 'border-[#222222]/15'
@@ -1083,14 +1056,14 @@ export default function AdminPickleballQueuePage() {
                     >
                       {/* Top Header */}
                       <div className="flex items-center justify-between border-b border-[#222222]/10 pb-3">
-                        <span className="rounded bg-[#1E5336] px-2.5 py-0.5 text-xs font-black uppercase text-white">
+                        <span className="border border-[#1E5336] bg-[#1E5336] px-2.5 py-0.5 text-xs font-black uppercase text-[#FDFBF7]">
                           Match #{match.matchNumber}
                         </span>
                         <div className="flex items-center gap-1.5 text-xs">
                           <select
                             value={match.court}
                             onChange={(e) => handleUpdateCourtQuick(match.id, e.target.value)}
-                            className="rounded border border-[#222222]/20 bg-white px-2 py-0.5 text-[11px] font-bold text-[#1E5336] outline-none cursor-pointer"
+                            className="border border-[#222222]/20 bg-[#FDFBF7] px-2 py-0.5 text-[11px] font-bold text-[#1E5336] outline-none cursor-pointer"
                             title="Assign Court"
                           >
                             <option value="Court 1">Court 1</option>
@@ -1104,9 +1077,9 @@ export default function AdminPickleballQueuePage() {
 
                       {/* Opponents Display */}
                       <div className="space-y-2 text-xs">
-                        <div className="flex items-center justify-between rounded border border-[#222222]/10 bg-[#FDFBF7] p-2.5">
+                        <div className="flex items-center justify-between border border-[#222222]/10 bg-[#FDFBF7] p-2.5">
                           <div>
-                            <span className="rounded bg-[#1E5336]/10 px-1.5 py-0.2 text-[9px] font-bold text-[#1E5336] block w-fit mb-0.5">
+                            <span className="border border-[#1E5336]/30 bg-[#1E5336]/10 px-1.5 py-0.5 text-[9px] font-bold text-[#1E5336] block w-fit mb-0.5">
                               Pair #{match.pairA.pairNumber}
                             </span>
                             <span className="font-bold text-[#222222]">
@@ -1118,9 +1091,9 @@ export default function AdminPickleballQueuePage() {
                           </span>
                         </div>
 
-                        <div className="flex items-center justify-between rounded border border-[#222222]/10 bg-[#FDFBF7] p-2.5">
+                        <div className="flex items-center justify-between border border-[#222222]/10 bg-[#FDFBF7] p-2.5">
                           <div>
-                            <span className="rounded bg-[#E1A728]/20 px-1.5 py-0.2 text-[9px] font-bold text-[#966b0a] block w-fit mb-0.5">
+                            <span className="border border-[#E1A728]/50 bg-[#E1A728]/10 px-1.5 py-0.5 text-[9px] font-bold text-[#8a6412] block w-fit mb-0.5">
                               Pair #{match.pairB.pairNumber}
                             </span>
                             <span className="font-bold text-[#222222]">
@@ -1135,7 +1108,7 @@ export default function AdminPickleballQueuePage() {
 
                       {/* Winner Banner if completed */}
                       {isCompleted && match.winnerName && (
-                        <div className="rounded bg-emerald-100 p-2 text-center text-xs font-bold text-emerald-900">
+                        <div className="border border-[#1E5336]/30 bg-[#1E5336]/10 p-2 text-center text-xs font-bold text-[#1E5336]">
                           🏆 Winner: {match.winnerName}
                         </div>
                       )}
@@ -1148,14 +1121,14 @@ export default function AdminPickleballQueuePage() {
                               <button
                                 type="button"
                                 onClick={() => handleUpdateStatusQuick(match.id, 'ongoing')}
-                                className="rounded bg-amber-500 px-2.5 py-1 text-[10px] font-bold uppercase text-white hover:bg-amber-600 transition"
+                                className="border border-[#E1A728]/60 bg-[#E1A728]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#8a6412] hover:bg-[#E1A728]/20 transition"
                               >
                                 Set Ongoing
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleOpenScoreModal(match)}
-                                className="flex items-center gap-1 rounded bg-[#1E5336] px-3 py-1 text-[10px] font-bold uppercase text-white hover:bg-[#153b26] transition shadow-2xs"
+                                className="flex items-center gap-1 bg-[#1E5336] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#FDFBF7] hover:bg-[#153d27] transition"
                               >
                                 <Trophy size={11} />
                                 <span>Enter Scores</span>
@@ -1166,7 +1139,7 @@ export default function AdminPickleballQueuePage() {
                             <button
                               type="button"
                               onClick={() => handleOpenScoreModal(match)}
-                              className="flex items-center gap-1 rounded border border-[#1E5336] px-2.5 py-1 text-[10px] font-bold uppercase text-[#1E5336] hover:bg-[#1E5336] hover:text-white transition"
+                              className="flex items-center gap-1 border border-[#1E5336] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#1E5336] hover:bg-[#1E5336] hover:text-[#FDFBF7] transition"
                             >
                               <Edit size={11} />
                               <span>Edit Scores</span>
@@ -1177,12 +1150,12 @@ export default function AdminPickleballQueuePage() {
                         <select
                           value={match.status}
                           onChange={(e) => handleUpdateStatusQuick(match.id, e.target.value as QueueMatchup['status'])}
-                          className={`rounded px-2 py-0.5 text-[9px] font-bold uppercase outline-none border cursor-pointer ${
+                          className={`px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] outline-none border cursor-pointer ${
                             isCompleted
-                              ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                              ? 'border-[#1E5336]/30 bg-[#1E5336]/10 text-[#1E5336]'
                               : isOngoing
-                              ? 'bg-amber-100 text-amber-900 border-amber-300'
-                              : 'bg-stone-100 text-stone-700 border-stone-300'
+                              ? 'border-[#E1A728]/50 bg-[#E1A728]/10 text-[#8a6412]'
+                              : 'border-[#222222]/15 bg-[#F3F0EC]/60 text-[#6B756B]'
                           }`}
                           title="Change match status"
                         >
@@ -1206,12 +1179,12 @@ export default function AdminPickleballQueuePage() {
             ========================================================================= */}
         {activeTab === 'match-history' && (
           <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-[#222222]/15 bg-[#FDFBF7] p-5 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4  border border-[#222222]/15 bg-[#FDFBF7] p-5 ">
               <div>
                 <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-[#E1A728]">
                   Verified Opponent Records
                 </span>
-                <h2 className="font-serif text-2xl text-[#1E5336]">
+                <h2 className="font-serif text-xl text-[#1E5336]">
                   Opponent History & Verified Results ({opponentHistory.length})
                 </h2>
                 <p className="text-xs text-[#6B756B]">
@@ -1225,13 +1198,13 @@ export default function AdminPickleballQueuePage() {
                   placeholder="Search player, winner, court..."
                   value={historySearchQuery}
                   onChange={(e) => setHistorySearchQuery(e.target.value)}
-                  className="w-full rounded border border-[#222222]/20 bg-white px-3 py-2 text-xs outline-none focus:border-[#1E5336]"
+                  className="w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs outline-none focus:border-[#1E5336]"
                 />
               </div>
             </div>
 
             {filteredHistory.length === 0 ? (
-              <div className="rounded-xl border-2 border-dashed border-[#222222]/20 bg-[#FDFBF7] p-12 text-center text-[#6B756B]">
+              <div className=" border-2 border-dashed border-[#222222]/20 bg-[#FDFBF7] p-12 text-center text-[#6B756B]">
                 <Trophy size={36} className="mx-auto text-[#E1A728] mb-2" />
                 <h3 className="font-serif text-lg font-bold text-[#1E5336]">No Opponent History Yet</h3>
                 <p className="text-xs mt-1">
@@ -1239,9 +1212,9 @@ export default function AdminPickleballQueuePage() {
                 </p>
               </div>
             ) : (
-              <div className="rounded-xl border border-[#222222]/15 bg-[#FDFBF7] p-5 shadow-sm overflow-x-auto">
+              <div className=" border border-[#222222]/15 bg-[#FDFBF7] p-5  overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#222222]/10 text-[10px] uppercase tracking-wider font-extrabold text-[#6B756B]">
+                  <thead className="border-b border-[#222222]/10 bg-[#F3F0EC]/60 text-[10px] uppercase tracking-[0.12em] text-[#6B756B]">
                     <tr>
                       <th className="py-3 px-3">Date & Time</th>
                       <th className="py-3 px-4">Court</th>
@@ -1253,7 +1226,7 @@ export default function AdminPickleballQueuePage() {
                   </thead>
                   <tbody className="divide-y divide-[#222222]/10 font-medium">
                     {filteredHistory.map((rec) => (
-                      <tr key={rec.id} className="hover:bg-black/2 transition">
+                      <tr key={rec.id} className="hover:bg-[#F3F0EC]/50 transition">
                         <td className="py-3 px-3 text-[#6B756B]">
                           <div>{rec.date}</div>
                           <div className="text-[10px] text-gray-400">{rec.time}</div>
@@ -1269,7 +1242,7 @@ export default function AdminPickleballQueuePage() {
                           <span className="font-semibold text-[#222222]">{rec.teamBPlayers.join(' & ')}</span>
                         </td>
                         <td className="py-3 px-4">
-                          <span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
+                          <span className="inline-flex items-center gap-1 border border-[#1E5336]/30 bg-[#1E5336]/10 px-2 py-0.5 text-[10px] font-bold text-[#1E5336]">
                             🏆 {rec.winner}
                           </span>
                         </td>
@@ -1287,12 +1260,12 @@ export default function AdminPickleballQueuePage() {
             ========================================================================= */}
         {activeTab === 'leaderboard' && (
           <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-[#222222]/15 bg-[#FDFBF7] p-5 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4  border border-[#222222]/15 bg-[#FDFBF7] p-5 ">
               <div>
                 <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-[#E1A728]">
                   Official Queue Standings
                 </span>
-                <h2 className="font-serif text-2xl text-[#1E5336]">
+                <h2 className="font-serif text-xl text-[#1E5336]">
                   Dynamic Leaderboard (Top 1 to {leaderboard.length || 0})
                 </h2>
                 <p className="text-xs text-[#6B756B]">
@@ -1306,7 +1279,7 @@ export default function AdminPickleballQueuePage() {
                   placeholder="Search player name..."
                   value={leaderboardSearchQuery}
                   onChange={(e) => setLeaderboardSearchQuery(e.target.value)}
-                  className="w-full rounded border border-[#222222]/20 bg-white px-3 py-2 text-xs outline-none focus:border-[#1E5336]"
+                  className="w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs outline-none focus:border-[#1E5336]"
                 />
               </div>
             </div>
@@ -1315,12 +1288,12 @@ export default function AdminPickleballQueuePage() {
             {leaderboard.length > 0 && (
               <div className="grid gap-4 sm:grid-cols-3">
                 {leaderboard[0] && (
-                  <div className="rounded-xl border-2 border-[#E1A728] bg-linear-to-b from-amber-50 to-white p-5 shadow-sm relative overflow-hidden">
+                  <div className=" border-2 border-[#E1A728] bg-[#FDFBF7] p-5  relative overflow-hidden">
                     <div className="absolute right-3 top-3 text-3xl">👑</div>
-                    <span className="rounded bg-[#E1A728] px-2.5 py-0.5 text-[10px] font-black uppercase text-black">
+                    <span className="border border-[#E1A728]/60 bg-[#E1A728]/10 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.1em] text-[#8a6412]">
                       #1 Gold Champion
                     </span>
-                    <h3 className="font-serif text-2xl font-bold text-[#1E5336] mt-2">{leaderboard[0].name}</h3>
+                    <h3 className="font-serif text-xl font-bold text-[#1E5336] mt-2">{leaderboard[0].name}</h3>
                     <div className="mt-3 flex items-center justify-between text-xs border-t border-[#E1A728]/30 pt-2 font-mono">
                       <span>{leaderboard[0].wins}W - {leaderboard[0].losses}L ({leaderboard[0].winRate}%)</span>
                       <strong className="text-lg text-[#1E5336]">{leaderboard[0].points} pts</strong>
@@ -1329,11 +1302,11 @@ export default function AdminPickleballQueuePage() {
                 )}
 
                 {leaderboard[1] && (
-                  <div className="rounded-xl border border-slate-300 bg-linear-to-b from-slate-50 to-white p-5 shadow-sm relative">
-                    <span className="rounded bg-slate-200 px-2.5 py-0.5 text-[10px] font-black uppercase text-slate-800">
+                  <div className=" border border-[#222222]/20 bg-[#FDFBF7] p-5  relative">
+                    <span className="border border-[#222222]/20 bg-[#F3F0EC]/60 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.1em] text-[#6B756B]">
                       #2 Silver
                     </span>
-                    <h3 className="font-serif text-2xl font-bold text-slate-800 mt-2">{leaderboard[1].name}</h3>
+                    <h3 className="font-serif text-xl font-bold text-slate-800 mt-2">{leaderboard[1].name}</h3>
                     <div className="mt-3 flex items-center justify-between text-xs border-t border-slate-200 pt-2 font-mono">
                       <span>{leaderboard[1].wins}W - {leaderboard[1].losses}L ({leaderboard[1].winRate}%)</span>
                       <strong className="text-lg text-[#1E5336]">{leaderboard[1].points} pts</strong>
@@ -1342,11 +1315,11 @@ export default function AdminPickleballQueuePage() {
                 )}
 
                 {leaderboard[2] && (
-                  <div className="rounded-xl border border-amber-600/30 bg-linear-to-b from-orange-50 to-white p-5 shadow-sm relative">
-                    <span className="rounded bg-amber-700/20 px-2.5 py-0.5 text-[10px] font-black uppercase text-amber-900">
+                  <div className=" border border-amber-700/30 bg-[#FDFBF7] p-5  relative">
+                    <span className="border border-amber-700/30 bg-amber-700/10 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.1em] text-amber-900">
                       #3 Bronze
                     </span>
-                    <h3 className="font-serif text-2xl font-bold text-amber-950 mt-2">{leaderboard[2].name}</h3>
+                    <h3 className="font-serif text-xl font-bold text-amber-950 mt-2">{leaderboard[2].name}</h3>
                     <div className="mt-3 flex items-center justify-between text-xs border-t border-amber-200 pt-2 font-mono">
                       <span>{leaderboard[2].wins}W - {leaderboard[2].losses}L ({leaderboard[2].winRate}%)</span>
                       <strong className="text-lg text-[#1E5336]">{leaderboard[2].points} pts</strong>
@@ -1358,7 +1331,7 @@ export default function AdminPickleballQueuePage() {
 
             {/* Complete Leaderboard Table */}
             {filteredLeaderboard.length === 0 ? (
-              <div className="rounded-xl border-2 border-dashed border-[#222222]/20 bg-[#FDFBF7] p-12 text-center text-[#6B756B]">
+              <div className=" border-2 border-dashed border-[#222222]/20 bg-[#FDFBF7] p-12 text-center text-[#6B756B]">
                 <Medal size={36} className="mx-auto text-[#E1A728] mb-2" />
                 <h3 className="font-serif text-lg font-bold text-[#1E5336]">No Players Ranked</h3>
                 <p className="text-xs mt-1">
@@ -1366,9 +1339,9 @@ export default function AdminPickleballQueuePage() {
                 </p>
               </div>
             ) : (
-              <div className="rounded-xl border border-[#222222]/15 bg-[#FDFBF7] p-5 shadow-sm overflow-x-auto">
+              <div className=" border border-[#222222]/15 bg-[#FDFBF7] p-5  overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#222222]/10 text-[10px] uppercase tracking-wider font-extrabold text-[#6B756B]">
+                  <thead className="border-b border-[#222222]/10 bg-[#F3F0EC]/60 text-[10px] uppercase tracking-[0.12em] text-[#6B756B]">
                     <tr>
                       <th className="py-3 px-3 w-16">Rank</th>
                       <th className="py-3 px-4">Player Name</th>
@@ -1383,24 +1356,24 @@ export default function AdminPickleballQueuePage() {
                     {filteredLeaderboard.map((player) => (
                       <tr
                         key={player.id}
-                        className={`hover:bg-black/2 transition ${
+                        className={`hover:bg-[#F3F0EC]/50 transition ${
                           player.rank === 1
-                            ? 'bg-amber-50/50 font-bold'
+                            ? 'bg-[#E1A728]/5 font-bold'
                             : player.rank <= 3
-                            ? 'bg-stone-50/50'
+                            ? 'bg-[#F3F0EC]/60'
                             : ''
                         }`}
                       >
                         <td className="py-3 px-3">
                           <span
-                            className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-black ${
+                            className={`flex h-6 w-6 items-center justify-center text-xs font-black ${
                               player.rank === 1
-                                ? 'bg-[#E1A728] text-black shadow-xs'
+                                ? 'border border-[#E1A728]/60 bg-[#E1A728]/10 text-[#8a6412]'
                                 : player.rank === 2
-                                ? 'bg-slate-300 text-slate-900'
+                                ? 'border border-[#222222]/20 bg-[#F3F0EC]/60 text-[#6B756B]'
                                 : player.rank === 3
-                                ? 'bg-amber-700/30 text-amber-950'
-                                : 'bg-gray-100 text-gray-700'
+                                ? 'border border-amber-700/30 bg-amber-700/10 text-amber-900'
+                                : 'border border-[#222222]/15 text-[#6B756B]'
                             }`}
                           >
                             {player.rank}
@@ -1413,8 +1386,8 @@ export default function AdminPickleballQueuePage() {
                           </div>
                         </td>
                         <td className="py-3 px-3 text-center text-[#6B756B]">{player.matches}</td>
-                        <td className="py-3 px-3 text-center font-mono font-bold text-emerald-800">{player.wins}</td>
-                        <td className="py-3 px-3 text-center font-mono font-bold text-rose-800">{player.losses}</td>
+                        <td className="py-3 px-3 text-center font-mono font-bold text-[#1E5336]">{player.wins}</td>
+                        <td className="py-3 px-3 text-center font-mono font-bold text-rose-700">{player.losses}</td>
                         <td className="py-3 px-3 text-center font-mono font-bold text-[#1E5336]">{player.winRate}%</td>
                         <td className="py-3 px-4 text-right font-mono text-base font-black text-[#1E5336]">
                           {player.points} pts
@@ -1432,7 +1405,7 @@ export default function AdminPickleballQueuePage() {
       {/* Enter / Edit Score Modal */}
       {editingScoreMatch && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-xl border border-[#222222]/20 bg-[#FDFBF7] p-6 shadow-xl space-y-4">
+          <div className="w-full max-w-md border border-[#222222]/15 bg-[#FDFBF7] p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-[#222222]/10 pb-3">
               <div>
                 <span className="text-[10px] font-bold uppercase text-[#E1A728]">Record Score</span>
@@ -1451,19 +1424,19 @@ export default function AdminPickleballQueuePage() {
 
             <div className="space-y-4 text-xs">
               {scoreModalError && (
-                <div className="rounded bg-rose-50 p-2.5 text-xs text-rose-800 border border-rose-200">
+                <div className="border border-rose-500/30 bg-rose-50 p-2.5 text-xs text-rose-700">
                   {scoreModalError}
                 </div>
               )}
 
               {editingScoreMatch.status === 'completed' && (
-                <div className="rounded bg-amber-50 p-2.5 text-xs text-amber-900 border border-amber-200">
+                <div className="border border-[#E1A728]/50 bg-[#E1A728]/10 p-2.5 text-xs text-[#8a6412]">
                   <strong>Editing Completed Match:</strong> Previous score was {editingScoreMatch.team1Score} - {editingScoreMatch.team2Score}. Updating will recalculate player statistics, wins/losses, and dynamic leaderboard standings in Supabase.
                 </div>
               )}
 
               {/* Team A */}
-              <div className="rounded-lg border border-[#222222]/15 bg-white p-3 space-y-1">
+              <div className=" border border-[#222222]/15 bg-[#FDFBF7] p-3 space-y-1">
                 <span className="text-[10px] font-bold uppercase text-[#1E5336]">
                   Team A (Pair #{editingScoreMatch.pairA.pairNumber})
                 </span>
@@ -1477,13 +1450,13 @@ export default function AdminPickleballQueuePage() {
                     min="0"
                     value={scoreTeamA}
                     onChange={(e) => setScoreTeamA(parseInt(e.target.value) || 0)}
-                    className="w-full rounded border border-[#222222]/20 p-2 font-mono text-lg font-bold outline-none focus:border-[#1E5336]"
+                    className="w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 font-mono text-lg font-bold outline-none focus:border-[#1E5336]"
                   />
                 </div>
               </div>
 
               {/* Team B */}
-              <div className="rounded-lg border border-[#222222]/15 bg-white p-3 space-y-1">
+              <div className=" border border-[#222222]/15 bg-[#FDFBF7] p-3 space-y-1">
                 <span className="text-[10px] font-bold uppercase text-[#E1A728]">
                   Team B (Pair #{editingScoreMatch.pairB.pairNumber})
                 </span>
@@ -1497,13 +1470,13 @@ export default function AdminPickleballQueuePage() {
                     min="0"
                     value={scoreTeamB}
                     onChange={(e) => setScoreTeamB(parseInt(e.target.value) || 0)}
-                    className="w-full rounded border border-[#222222]/20 p-2 font-mono text-lg font-bold outline-none focus:border-[#1E5336]"
+                    className="w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 font-mono text-lg font-bold outline-none focus:border-[#1E5336]"
                   />
                 </div>
               </div>
 
               {/* Points Rules Reminder */}
-              <div className="rounded bg-emerald-50 p-3 text-[11px] text-emerald-900 border border-emerald-200">
+              <div className="border border-[#1E5336]/30 bg-[#1E5336]/10 p-3 text-[11px] text-[#1E5336]">
                 <strong>Scoring Points Engine:</strong> +12 points awarded to the winning pair players, +4 points awarded to the losing pair players. Leaderboard and player statistics update automatically in Supabase.
               </div>
 
@@ -1512,7 +1485,7 @@ export default function AdminPickleballQueuePage() {
                   type="button"
                   disabled={isSavingScore}
                   onClick={() => setEditingScoreMatch(null)}
-                  className="rounded border border-[#222222]/20 px-4 py-2 font-bold uppercase text-[#6B756B] hover:bg-black/5 disabled:opacity-50"
+                  className="border border-[#222222]/20 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-[#6B756B] hover:border-[#222222]/50 disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -1520,7 +1493,7 @@ export default function AdminPickleballQueuePage() {
                   type="button"
                   disabled={isSavingScore}
                   onClick={handleConfirmMatchScore}
-                  className="flex items-center gap-1.5 rounded bg-[#1E5336] px-5 py-2 font-bold uppercase text-white hover:bg-[#153b26] disabled:opacity-50"
+                  className="flex items-center gap-1.5 bg-[#1E5336] px-5 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-[#FDFBF7] hover:bg-[#153d27] disabled:opacity-50"
                 >
                   {isSavingScore && <Loader2 size={13} className="animate-spin" />}
                   <span>{isSavingScore ? 'Saving Score…' : 'Confirm Final Score'}</span>
@@ -1534,10 +1507,10 @@ export default function AdminPickleballQueuePage() {
       {/* ID Viewer Modal */}
       {viewingPlayerId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-xl border border-[#222222]/20 bg-[#FDFBF7] p-6 shadow-xl space-y-4">
+          <div className="w-full max-w-lg border border-[#222222]/15 bg-[#FDFBF7] p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-[#222222]/10 pb-3">
               <div>
-                <span className="text-[10px] font-bold uppercase text-emerald-800">
+                <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1E5336]">
                   {viewingPlayerId.context || 'Verified Government ID'}
                 </span>
                 <h3 className="font-serif text-xl text-[#1E5336]">{viewingPlayerId.name}</h3>
@@ -1551,22 +1524,22 @@ export default function AdminPickleballQueuePage() {
               </button>
             </div>
 
-            <div className="overflow-hidden rounded-lg border bg-black/5 p-2">
+            <div className="overflow-hidden border border-[#222222]/15 bg-black/5 p-2">
               <img
                 src={viewingPlayerId.idUrl}
                 alt={`${viewingPlayerId.name} Valid ID`}
-                className="max-h-96 w-full object-contain rounded"
+                className="max-h-96 w-full object-contain"
               />
             </div>
 
             <div className="flex justify-between items-center pt-2">
-              <span className="text-[11px] text-emerald-800 font-semibold flex items-center gap-1">
+              <span className="text-[11px] text-[#1E5336] font-semibold flex items-center gap-1">
                 <ShieldCheck size={14} /> Verified Identification
               </span>
               <button
                 type="button"
                 onClick={() => setViewingPlayerId(null)}
-                className="rounded bg-[#1E5336] px-4 py-1.5 text-xs font-bold uppercase text-white hover:bg-[#153b26]"
+                className="bg-[#1E5336] px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#FDFBF7] hover:bg-[#153d27]"
               >
                 Close Preview
               </button>
@@ -1578,7 +1551,7 @@ export default function AdminPickleballQueuePage() {
       {/* Confirmation Modal */}
       {confirmationModal && confirmationModal.isOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-xl border border-[#222222]/20 bg-[#FDFBF7] p-6 shadow-xl">
+          <div className="w-full max-w-md border border-[#222222]/15 bg-[#FDFBF7] p-6 shadow-2xl">
             <h3 className="font-serif text-xl font-bold text-[#1E5336] mb-2">
               {confirmationModal.title}
             </h3>
@@ -1589,17 +1562,17 @@ export default function AdminPickleballQueuePage() {
               <button
                 type="button"
                 onClick={() => setConfirmationModal(null)}
-                className="rounded border border-[#222222]/20 px-4 py-2 text-xs font-bold uppercase text-[#6B756B] hover:bg-black/5"
+                className="border border-[#222222]/20 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-[#6B756B] hover:border-[#222222]/50"
               >
                 Dismiss
               </button>
               <button
                 type="button"
                 onClick={() => confirmationModal.onConfirm()}
-                className={`rounded px-5 py-2 text-xs font-bold uppercase text-white ${
+                className={`px-5 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-white ${
                   confirmationModal.isDestructive
                     ? 'bg-rose-700 hover:bg-rose-800'
-                    : 'bg-[#1E5336] hover:bg-[#153b26]'
+                    : 'bg-[#1E5336] hover:bg-[#153d27]'
                 }`}
               >
                 {confirmationModal.confirmLabel}

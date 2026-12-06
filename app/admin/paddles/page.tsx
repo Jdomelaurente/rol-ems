@@ -4,7 +4,12 @@ import React, { useState } from 'react'
 import Link from 'next/link'
 import { usePickleball } from '@/context/PickleballContext'
 import { Paddle, PaddleRental, PaddleStatus, PaddleType, PaddleCondition } from '@/lib/data'
-import { Disc, Plus, Edit, Trash2, CheckCircle, AlertTriangle, ArrowLeft, RefreshCw, ExternalLink, ShieldCheck, Loader2 } from 'lucide-react'
+import { Disc, Plus, Edit, Trash2, CheckCircle, AlertTriangle, ExternalLink, Loader2 } from 'lucide-react'
+import AdminPageHeader, {
+  adminOutlineButton,
+  adminPrimaryButton,
+  adminSecondaryButton,
+} from '@/components/admin/AdminPageHeader'
 
 export default function AdminPaddleManagementPage() {
   const {
@@ -149,67 +154,53 @@ export default function AdminPaddleManagementPage() {
   const getStatusBadge = (status: PaddleStatus) => {
     switch (status) {
       case 'Available':
-        return 'bg-emerald-100 text-emerald-800 border-emerald-300'
+        return 'border-[#1E5336]/30 bg-[#1E5336]/10 text-[#1E5336]'
       case 'Rented':
-        return 'bg-amber-100 text-amber-800 border-amber-300'
+        return 'border-[#E1A728]/50 bg-[#E1A728]/10 text-[#8a6412]'
       case 'Reserved':
-        return 'bg-blue-100 text-blue-800 border-blue-300'
+        return 'border-[#222222]/15 bg-[#FDFBF7] text-[#6B756B]'
       case 'Unavailable':
-        return 'bg-gray-100 text-gray-800 border-gray-300'
+        return 'border-[#222222]/15 bg-[#FDFBF7] text-[#6B756B]'
       case 'Under Maintenance':
-        return 'bg-rose-100 text-rose-800 border-rose-300'
+        return 'border-rose-500/30 bg-rose-50 text-rose-700'
     }
   }
 
   return (
-    <div className="min-h-screen bg-[#F3F0EC] text-[#222222] pb-16">
-      {/* Subheader */}
-      <section className="bg-[#FDFBF7] border-b border-[#222222]/10 px-6 py-8">
-        <div className="mx-auto max-w-7xl">
-          <Link
-            href="/admin/dashboard"
-            className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-[#1E5336] hover:underline mb-2"
-          >
-            <ArrowLeft size={14} /> Back to Dashboard
-          </Link>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <p className="text-xs uppercase tracking-[0.18em] text-[#E1A728]">Pro Shop & Equipment</p>
-              <h1 className="mt-1 font-serif text-4xl text-[#1E5336]">Shop Paddle Rental Management</h1>
-              <p className="mt-1 text-xs text-[#6B756B]">
-                Changes made here immediately synchronize to the public Shop & Paddle Rental display, Court Booking, and Open Play pages.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Link
-                href="/pickleball/shop?tab=rentals"
-                target="_blank"
-                className="inline-flex items-center gap-1.5 border border-[#1E5336] text-[#1E5336] px-3.5 py-2.5 text-xs font-bold uppercase tracking-wider hover:bg-[#1E5336] hover:text-white transition shadow-sm bg-white"
-              >
-                <span>View User Display</span>
-                <ExternalLink size={13} />
-              </Link>
-              <button
-                onClick={handleOpenAdd}
-                className="inline-flex items-center justify-center gap-2 bg-[#1E5336] text-[#FDFBF7] px-4 py-2.5 text-xs font-bold uppercase tracking-wider hover:bg-[#153b26] transition shadow-sm"
-              >
-                <Plus size={16} /> Add New Paddle
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
+    <div className="min-h-screen bg-[#F3F0EC] pb-16 text-[#222222]">
+      <AdminPageHeader
+        eyebrow="Pro shop · Equipment"
+        title="Shop paddle rental"
+        description="Manage paddle inventory, active rentals, and maintenance status synced to the public shop."
+        actions={
+          <>
+            <Link
+              href="/pickleball/shop?tab=rentals"
+              target="_blank"
+              className={adminOutlineButton}
+            >
+              View user display
+              <ExternalLink size={13} />
+            </Link>
+            <button onClick={handleOpenAdd} className={adminPrimaryButton}>
+              <Plus size={14} /> Add new paddle
+            </button>
+          </>
+        }
+      />
 
       <div className="mx-auto max-w-7xl px-6 py-8">
         {feedback && (
-          <div className={`mb-6 flex items-center justify-between rounded p-3.5 text-xs font-semibold ${
-            feedback.type === 'success' ? 'bg-emerald-50 text-emerald-900 border border-emerald-200' : 'bg-rose-50 text-rose-900 border border-rose-200'
+          <div className={`mb-6 flex items-center justify-between border px-4 py-3 text-xs ${
+            feedback.type === 'success'
+              ? 'border-[#1E5336]/30 bg-[#1E5336]/10 text-[#1E5336]'
+              : 'border-rose-500/30 bg-rose-50 text-rose-700'
           }`}>
             <div className="flex items-center gap-2">
-              {feedback.type === 'success' ? <CheckCircle size={16} className="text-emerald-700 shrink-0" /> : <AlertTriangle size={16} className="text-rose-700 shrink-0" />}
+              {feedback.type === 'success' ? <CheckCircle size={16} className="shrink-0" /> : <AlertTriangle size={16} className="shrink-0" />}
               <span>{feedback.message}</span>
             </div>
-            <button onClick={() => setFeedback(null)} className="font-bold text-gray-500 hover:text-black ml-4">✕</button>
+            <button onClick={() => setFeedback(null)} className="ml-4 font-bold text-[#6B756B] hover:text-[#222222]">✕</button>
           </div>
         )}
         {/* Navigation Tabs */}
@@ -222,10 +213,10 @@ export default function AdminPaddleManagementPage() {
             <button
               key={tab.key}
               onClick={() => setActiveTab(tab.key as any)}
-              className={`flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider border transition ${
+              className={`flex items-center gap-2 border px-3.5 py-2 text-[10px] font-bold uppercase tracking-[0.12em] transition ${
                 activeTab === tab.key
-                  ? 'bg-[#1E5336] text-white border-[#1E5336]'
-                  : 'bg-white text-[#1E5336] border-[#1E5336]/30 hover:border-[#1E5336]'
+                  ? 'border-[#1E5336] bg-[#1E5336] text-[#FDFBF7]'
+                  : 'border-[#222222]/15 bg-[#FDFBF7] text-[#6B756B] hover:border-[#1E5336] hover:text-[#1E5336]'
               }`}
             >
               {tab.label}
@@ -235,15 +226,15 @@ export default function AdminPaddleManagementPage() {
 
         {/* INVENTORY TAB */}
         {activeTab === 'inventory' && (
-          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-6 shadow-sm">
-            <div className="flex items-center justify-between border-b border-[#222222]/10 pb-3 mb-4">
-              <h2 className="font-serif text-2xl text-[#1E5336]">Master Paddle Catalog</h2>
-              <span className="text-xs text-[#6B756B]">Update status, pricing, stock quantity & condition</span>
+          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-6">
+            <div className="mb-4 flex items-center justify-between border-b border-[#222222]/10 pb-3">
+              <h2 className="font-serif text-xl text-[#1E5336]">Master Paddle Catalog</h2>
+              <span className="text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">Update status, pricing, stock quantity & condition</span>
             </div>
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-[#222222]/10 bg-[#F3F0EC] text-[#6B756B] uppercase font-bold tracking-wider">
+                <thead className="border-b border-[#222222]/10 bg-[#F3F0EC]/60 text-[10px] uppercase tracking-[0.12em] text-[#6B756B]">
                   <tr>
                     <th className="p-3">Paddle Name</th>
                     <th className="p-3">Brand / Model</th>
@@ -257,7 +248,7 @@ export default function AdminPaddleManagementPage() {
                 </thead>
                 <tbody className="divide-y divide-[#222222]/10">
                   {paddles.map((paddle) => (
-                    <tr key={paddle.id} className="hover:bg-amber-50/40">
+                    <tr key={paddle.id} className="transition hover:bg-[#F3F0EC]/50">
                       <td className="p-3 font-bold text-[#1E5336]">
                         <div className="flex items-center gap-2">
                           <Disc size={15} className="text-[#E1A728]" />
@@ -266,7 +257,7 @@ export default function AdminPaddleManagementPage() {
                       </td>
                       <td className="p-3 text-[#222222]">{paddle.brand} ({paddle.model})</td>
                       <td className="p-3">
-                        <span className="px-2 py-0.5 text-[10px] font-bold uppercase bg-stone-200 text-stone-800 rounded">
+                        <span className="inline-block border border-[#222222]/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[#6B756B]">
                           {paddle.type}
                         </span>
                       </td>
@@ -289,7 +280,7 @@ export default function AdminPaddleManagementPage() {
                               message: `"${paddle.name}" status changed to "${newStatus}" (Stock: ${newQty}/${paddle.totalQuantity}). Instantly synced to user display!`,
                             })
                           }}
-                          className={`px-2 py-1 text-[10px] font-bold uppercase border rounded cursor-pointer ${getStatusBadge(paddle.availability)}`}
+                          className={`cursor-pointer border px-2 py-1 text-[10px] font-bold uppercase tracking-[0.1em] outline-none ${getStatusBadge(paddle.availability)}`}
                         >
                           <option value="Available">Available</option>
                           <option value="Rented">Rented</option>
@@ -303,14 +294,14 @@ export default function AdminPaddleManagementPage() {
                         <div className="flex items-center justify-end gap-2">
                           <button
                             onClick={() => handleOpenEdit(paddle)}
-                            className="p-1.5 border border-[#222222]/20 text-[#1E5336] hover:bg-[#1E5336] hover:text-white rounded transition"
+                            className="border border-[#1E5336]/30 p-1.5 text-[#1E5336] transition hover:bg-[#1E5336] hover:text-[#FDFBF7]"
                             title="Edit Paddle"
                           >
                             <Edit size={14} />
                           </button>
                           <button
                             onClick={() => handleDeletePaddle(paddle)}
-                            className="p-1.5 border border-rose-200 text-rose-600 hover:bg-rose-600 hover:text-white rounded transition"
+                            className="border border-rose-500/40 p-1.5 text-rose-700 transition hover:bg-rose-700 hover:text-white"
                             title="Delete Paddle"
                           >
                             <Trash2 size={14} />
@@ -327,15 +318,15 @@ export default function AdminPaddleManagementPage() {
 
         {/* ACTIVE RENTALS TAB */}
         {activeTab === 'rentals' && (
-          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-6 shadow-sm">
-            <div className="flex items-center justify-between border-b border-[#222222]/10 pb-3 mb-4">
-              <h2 className="font-serif text-2xl text-[#1E5336]">Current Equipment Rentals Log</h2>
-              <span className="text-xs text-[#6B756B]">Track rented paddles & process returns</span>
+          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-6">
+            <div className="mb-4 flex items-center justify-between border-b border-[#222222]/10 pb-3">
+              <h2 className="font-serif text-xl text-[#1E5336]">Current Equipment Rentals Log</h2>
+              <span className="text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">Track rented paddles & process returns</span>
             </div>
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-[#222222]/10 bg-[#F3F0EC] text-[#6B756B] uppercase font-bold tracking-wider">
+                <thead className="border-b border-[#222222]/10 bg-[#F3F0EC]/60 text-[10px] uppercase tracking-[0.12em] text-[#6B756B]">
                   <tr>
                     <th className="p-3">Ref ID</th>
                     <th className="p-3">Paddle Name</th>
@@ -349,7 +340,7 @@ export default function AdminPaddleManagementPage() {
                 </thead>
                 <tbody className="divide-y divide-[#222222]/10">
                   {paddleRentals.map((rental) => (
-                    <tr key={rental.id} className="hover:bg-amber-50/40">
+                    <tr key={rental.id} className="transition hover:bg-[#F3F0EC]/50">
                       <td className="p-3 font-mono font-bold text-[#1E5336]">{rental.id}</td>
                       <td className="p-3 font-bold text-[#222222]">{rental.paddleName}</td>
                       <td className="p-3 text-[#1E5336]">
@@ -357,24 +348,26 @@ export default function AdminPaddleManagementPage() {
                         {rental.renterContact && <span className="block text-[10px] text-[#6B756B]">{rental.renterContact}</span>}
                       </td>
                       <td className="p-3 text-[#6B756B]">
-                        <span className="font-bold text-[#222222] block">{rental.attachedToType}</span>
+                        <span className="block font-bold text-[#222222]">{rental.attachedToType}</span>
                         {rental.courtOrSession || rental.attachedToId || 'N/A'}
                       </td>
                       <td className="p-3 text-[#222222]">{rental.duration}</td>
                       <td className="p-3">
-                        <span className={`px-2 py-0.5 text-[9px] font-bold uppercase ${
-                          rental.paymentStatus === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                        <span className={`inline-block border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] ${
+                          rental.paymentStatus === 'paid'
+                            ? 'border-[#1E5336]/30 bg-[#1E5336]/10 text-[#1E5336]'
+                            : 'border-[#E1A728]/50 bg-[#E1A728]/10 text-[#8a6412]'
                         }`}>
                           ₱{rental.totalPrice} ({rental.paymentMethod})
                         </span>
                       </td>
                       <td className="p-3">
-                        <span className={`px-2 py-0.5 text-[9px] font-bold uppercase rounded ${
+                        <span className={`inline-block border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] ${
                           rental.status === 'Active'
-                            ? 'bg-blue-100 text-blue-800'
+                            ? 'border-[#E1A728]/50 bg-[#E1A728]/10 text-[#8a6412]'
                             : rental.status === 'Returned'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-stone-200 text-stone-800'
+                            ? 'border-[#1E5336]/30 bg-[#1E5336]/10 text-[#1E5336]'
+                            : 'border-[#222222]/15 text-[#6B756B]'
                         }`}>
                           {rental.status}
                         </span>
@@ -385,11 +378,7 @@ export default function AdminPaddleManagementPage() {
                             type="button"
                             disabled={returningRentalId === rental.id}
                             onClick={() => handleReturnRental(rental)}
-                            className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded transition ${
-                              returningRentalId === rental.id
-                                ? 'bg-[#1E5336]/60 text-white cursor-not-allowed'
-                                : 'bg-[#1E5336] text-white hover:bg-[#153b26] active:scale-95'
-                            }`}
+                            className="inline-flex items-center justify-center gap-1.5 bg-[#1E5336] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#FDFBF7] transition hover:bg-[#153d27] disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             {returningRentalId === rental.id ? (
                               <>
@@ -401,7 +390,7 @@ export default function AdminPaddleManagementPage() {
                             )}
                           </button>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] text-emerald-700 font-bold uppercase">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#1E5336]">
                             <CheckCircle size={12} /> Returned ✓
                           </span>
                         )}
@@ -416,11 +405,11 @@ export default function AdminPaddleManagementPage() {
 
         {/* MAINTENANCE & DAMAGED TAB */}
         {activeTab === 'maintenance' && (
-          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-6 shadow-sm">
-            <div className="flex items-center justify-between border-b border-[#222222]/10 pb-3 mb-4">
+          <div className="border border-[#222222]/15 bg-[#FDFBF7] p-6">
+            <div className="mb-4 flex items-center justify-between border-b border-[#222222]/10 pb-3">
               <div>
-                <h2 className="font-serif text-2xl text-[#1E5336]">Damaged & Maintenance Equipment Log</h2>
-                <p className="text-xs text-[#6B756B]">Paddles flagged for repair, grip replacement, or replacement</p>
+                <h2 className="font-serif text-xl text-[#1E5336]">Damaged & Maintenance Equipment Log</h2>
+                <p className="text-xs leading-5 text-[#6B756B]">Paddles flagged for repair, grip replacement, or replacement</p>
               </div>
             </div>
 
@@ -430,19 +419,19 @@ export default function AdminPaddleManagementPage() {
                 .map((paddle) => (
                   <div
                     key={paddle.id}
-                    className="border border-rose-200 bg-rose-50/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded"
+                    className="flex flex-col justify-between gap-4 border border-rose-500/30 bg-rose-50/40 p-4 sm:flex-row sm:items-center"
                   >
                     <div className="flex items-start gap-3">
-                      <AlertTriangle size={24} className="text-rose-600 shrink-0 mt-1" />
+                      <AlertTriangle size={24} className="mt-1 shrink-0 text-rose-600" />
                       <div>
                         <h4 className="font-serif text-lg font-bold text-rose-950">{paddle.name}</h4>
                         <p className="text-xs text-rose-800">{paddle.brand} · Model: {paddle.model} · Condition: {paddle.condition}</p>
-                        <p className="mt-1 text-xs text-[#555] italic">Notes: "{paddle.notes || 'Scheduled for inspection'}"</p>
+                        <p className="mt-1 text-xs italic text-[#555]">Notes: "{paddle.notes || 'Scheduled for inspection'}"</p>
                       </div>
                     </div>
                     <button
                       onClick={() => handleRestoreFromMaintenance(paddle)}
-                      className="bg-[#1E5336] text-white px-4 py-2 text-xs font-bold uppercase tracking-wider hover:bg-[#153b26] transition shrink-0"
+                      className="shrink-0 bg-[#1E5336] px-4 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-[#FDFBF7] transition hover:bg-[#153d27]"
                     >
                       Restore to Available
                     </button>
@@ -451,9 +440,9 @@ export default function AdminPaddleManagementPage() {
 
               {paddles.filter((p) => p.availability === 'Under Maintenance' || p.availability === 'Unavailable').length === 0 && (
                 <div className="py-12 text-center text-[#6B756B]">
-                  <CheckCircle size={36} className="mx-auto text-emerald-600 mb-2" />
+                  <CheckCircle size={36} className="mx-auto mb-2 text-[#1E5336]" />
                   <p className="text-sm font-bold">All paddles are in optimal operating condition!</p>
-                  <p className="text-xs mt-1">No equipment currently flagged for maintenance.</p>
+                  <p className="mt-1 text-xs">No equipment currently flagged for maintenance.</p>
                 </div>
               )}
             </div>
@@ -464,14 +453,17 @@ export default function AdminPaddleManagementPage() {
       {/* Add / Edit Paddle Modal */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg border border-[#222222]/20 bg-[#FDFBF7] p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#222222]/10 pb-3 mb-4">
-              <h3 className="font-serif text-2xl text-[#1E5336]">
-                {editingPaddle ? 'Edit Paddle Specs' : 'Add New Paddle Inventory'}
-              </h3>
+          <div className="w-full max-w-lg border border-[#222222]/15 bg-[#FDFBF7] p-6 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between border-b border-[#222222]/10 pb-3">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.18em] text-[#E1A728]">Pro shop</p>
+                <h3 className="mt-1 font-serif text-2xl text-[#1E5336]">
+                  {editingPaddle ? 'Edit Paddle Specs' : 'Add New Paddle Inventory'}
+                </h3>
+              </div>
               <button
                 onClick={() => setIsAddModalOpen(false)}
-                className="text-[#6B756B] hover:text-[#222222] font-bold text-lg"
+                className="text-lg font-bold text-[#6B756B] hover:text-[#222222]"
               >
                 ✕
               </button>
@@ -480,7 +472,7 @@ export default function AdminPaddleManagementPage() {
             <form onSubmit={handleSavePaddle} className="space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold uppercase tracking-wider text-[#6B756B] mb-1">
+                  <label className="mb-1 block text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">
                     Paddle Name *
                   </label>
                   <input
@@ -489,11 +481,11 @@ export default function AdminPaddleManagementPage() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. Selkirk Vanguard"
-                    className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none"
+                    className="w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs text-[#222222] outline-none focus:border-[#1E5336]"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold uppercase tracking-wider text-[#6B756B] mb-1">
+                  <label className="mb-1 block text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">
                     Brand *
                   </label>
                   <input
@@ -502,14 +494,14 @@ export default function AdminPaddleManagementPage() {
                     value={brand}
                     onChange={(e) => setBrand(e.target.value)}
                     placeholder="e.g. Selkirk, Joola"
-                    className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none"
+                    className="w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs text-[#222222] outline-none focus:border-[#1E5336]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold uppercase tracking-wider text-[#6B756B] mb-1">
+                  <label className="mb-1 block text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">
                     Model
                   </label>
                   <input
@@ -517,17 +509,17 @@ export default function AdminPaddleManagementPage() {
                     value={model}
                     onChange={(e) => setModel(e.target.value)}
                     placeholder="e.g. 16mm Quad"
-                    className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none"
+                    className="w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs text-[#222222] outline-none focus:border-[#1E5336]"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold uppercase tracking-wider text-[#6B756B] mb-1">
+                  <label className="mb-1 block text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">
                     Paddle Type
                   </label>
                   <select
                     value={type}
                     onChange={(e) => setType(e.target.value as PaddleType)}
-                    className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none"
+                    className="w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs text-[#222222] outline-none focus:border-[#1E5336]"
                   >
                     <option value="Control">Control</option>
                     <option value="Power">Power</option>
@@ -540,37 +532,37 @@ export default function AdminPaddleManagementPage() {
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-bold uppercase tracking-wider text-[#6B756B] mb-1">
+                  <label className="mb-1 block text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">
                     Rental Price (₱)
                   </label>
                   <input
                     type="number"
                     value={price}
                     onChange={(e) => setPrice(Number(e.target.value))}
-                    className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none"
+                    className="w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs text-[#222222] outline-none focus:border-[#1E5336]"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold uppercase tracking-wider text-[#6B756B] mb-1">
+                  <label className="mb-1 block text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">
                     Total Stock Quantity
                   </label>
                   <input
                     type="number"
                     value={totalQuantity}
                     onChange={(e) => setTotalQuantity(Number(e.target.value))}
-                    className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none"
+                    className="w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs text-[#222222] outline-none focus:border-[#1E5336]"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold uppercase tracking-wider text-[#6B756B] mb-1">
+                  <label className="mb-1 block text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">
                     Condition
                   </label>
                   <select
                     value={condition}
                     onChange={(e) => setCondition(e.target.value as PaddleCondition)}
-                    className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none"
+                    className="w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs text-[#222222] outline-none focus:border-[#1E5336]"
                   >
                     <option value="New">New</option>
                     <option value="Excellent">Excellent</option>
@@ -581,13 +573,13 @@ export default function AdminPaddleManagementPage() {
               </div>
 
               <div>
-                <label className="block font-bold uppercase tracking-wider text-[#6B756B] mb-1">
+                <label className="mb-1 block text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">
                   Availability Status
                 </label>
                 <select
                   value={availability}
                   onChange={(e) => setAvailability(e.target.value as PaddleStatus)}
-                  className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none font-bold text-[#1E5336]"
+                  className="w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs text-[#222222] outline-none focus:border-[#1E5336] font-bold text-[#1E5336]"
                 >
                   <option value="Available">Available</option>
                   <option value="Rented">Rented</option>
@@ -598,29 +590,26 @@ export default function AdminPaddleManagementPage() {
               </div>
 
               <div>
-                <label className="block font-bold uppercase tracking-wider text-[#6B756B] mb-1">
+                <label className="mb-1 block text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">
                   Notes / Maintenance Log
                 </label>
                 <textarea
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Notes on grip, surface friction, or repair schedules..."
-                  className="w-full border border-[#222222]/20 p-2.5 bg-white text-[#222222] outline-none h-20"
+                  className="w-full border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-xs text-[#222222] outline-none focus:border-[#1E5336] h-20"
                 />
               </div>
 
-              <div className="pt-4 border-t border-[#222222]/10 flex justify-end gap-2">
+              <div className="flex justify-end gap-2 border-t border-[#222222]/10 pt-4">
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
-                  className="border border-[#222222]/20 px-4 py-2 font-bold uppercase text-[#6B756B]"
+                  className={adminSecondaryButton}
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  className="bg-[#1E5336] text-[#FDFBF7] px-5 py-2 font-bold uppercase tracking-wider hover:bg-[#153b26]"
-                >
+                <button type="submit" className={adminPrimaryButton}>
                   Save Paddle
                 </button>
               </div>

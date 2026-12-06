@@ -1,11 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
 import { courts as defaultCourts, type CourtStatus } from '@/lib/data'
 import { usePickleball } from '@/context/PickleballContext'
 import { calculateEndTime, getReservationCountdown, parseTimeToMinutes, toIso } from '@/lib/booking-overlap'
-import { ArrowLeft, Calendar, Clock, User, ShieldAlert, CheckCircle, Wrench, PlayCircle, Lock } from 'lucide-react'
+import { Calendar, Clock, User } from 'lucide-react'
+import AdminPageHeader from '@/components/admin/AdminPageHeader'
 
 export default function AdminCourtsPage() {
   const { reservations, openPlaySessions, courtOverrides, updateCourtOverrideStatus } = usePickleball()
@@ -14,35 +14,24 @@ export default function AdminCourtsPage() {
   const now = new Date()
 
   return (
-    <div className="min-h-screen bg-[#F3F0EC] text-[#222222] pb-16">
-      {/* Subheader */}
-      <section className="bg-[#FDFBF7] border-b border-[#222222]/10 px-6 py-8">
-        <div className="mx-auto max-w-7xl">
-          <Link href="/admin/dashboard" className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-[#1E5336] hover:underline mb-2">
-            <ArrowLeft size={14} /> Back to Dashboard
-          </Link>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <p className="text-xs uppercase tracking-[0.18em] text-[#E1A728]">Pickleball Courts</p>
-              <h1 className="mt-1 font-serif text-4xl text-[#1E5336]">Admin Court Management</h1>
-              <p className="mt-1 text-xs text-[#6B756B]">
-                Monitor real-time court availability, active reservations, and automated time schedules.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-3 bg-white p-2.5 border border-[#222222]/15 shadow-sm rounded">
-              <Calendar size={16} className="text-[#1E5336]" />
-              <label className="text-xs font-bold text-[#6B756B]">View Date:</label>
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="bg-[#F3F0EC] border border-[#222222]/20 px-2 py-1 text-xs font-semibold rounded outline-none focus:border-[#1E5336]"
-              />
-            </div>
-          </div>
-        </div>
-      </section>
+    <div className="min-h-screen bg-[#F3F0EC] pb-16 text-[#222222]">
+      <AdminPageHeader
+        eyebrow="Pickleball Courts"
+        title="Court schedule"
+        description="Monitor real-time court availability, active reservations, and automated time schedules."
+        actions={
+          <label className="flex items-center gap-3 border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2.5">
+            <Calendar size={14} className="text-[#1E5336]" />
+            <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#6B756B]">View date</span>
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              className="border border-[#222222]/20 bg-[#FDFBF7] px-2 py-1 text-xs font-semibold text-[#222222] outline-none focus:border-[#1E5336]"
+            />
+          </label>
+        }
+      />
 
       <div className="mx-auto max-w-7xl px-6 py-8">
         <div className="grid gap-6 md:grid-cols-3">
@@ -96,16 +85,16 @@ export default function AdminCourtsPage() {
             const countdownInfo = displayRes ? getReservationCountdown(displayRes.date, displayRes.time, endTimeStr, now) : null
 
             return (
-              <div key={court.id} className="flex flex-col justify-between border border-[#222222]/15 bg-white p-6 shadow-sm rounded-lg">
+              <div key={court.id} className="flex flex-col justify-between border border-[#222222]/15 bg-[#FDFBF7] p-6">
                 <div>
-                  <div className="flex items-center justify-between mb-3">
+                  <div className="mb-3 flex items-center justify-between gap-3">
                     <h2 className="font-serif text-2xl font-bold text-[#1E5336]">{court.name}</h2>
-                    <span className={`px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider rounded-full ${
-                      effectiveStatus === 'available' ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' :
-                      effectiveStatus === 'reserved' ? 'bg-amber-100 text-amber-800 border border-amber-300' :
-                      effectiveStatus === 'occupied' ? 'bg-rose-100 text-rose-800 border border-rose-300' :
-                      effectiveStatus === 'maintenance' ? 'bg-zinc-200 text-zinc-800 border border-zinc-400' :
-                      'bg-blue-100 text-blue-800 border border-blue-300'
+                    <span className={`inline-block border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em] ${
+                      effectiveStatus === 'available' ? 'border-[#1E5336]/30 bg-[#1E5336]/10 text-[#1E5336]' :
+                      effectiveStatus === 'reserved' ? 'border-[#E1A728]/50 bg-[#E1A728]/10 text-[#8a6412]' :
+                      effectiveStatus === 'occupied' ? 'border-rose-500/30 bg-rose-50 text-rose-700' :
+                      effectiveStatus === 'maintenance' ? 'border-[#222222]/20 bg-[#222222]/5 text-[#6B756B]' :
+                      'border-[#222222]/15 bg-[#F3F0EC] text-[#6B756B]'
                     }`}>
                       {effectiveStatus}
                     </span>
@@ -116,14 +105,14 @@ export default function AdminCourtsPage() {
 
                   {/* Primary Reservation Details Box */}
                   {displayRes ? (
-                    <div className="mb-5 rounded border border-[#1E5336]/20 bg-[#FDFBF7] p-4 text-xs space-y-2">
+                    <div className="mb-5 space-y-2 border border-[#1E5336]/20 bg-[#F3F0EC]/40 p-4 text-xs">
                       <div className="flex items-center justify-between border-b border-[#222222]/10 pb-2">
-                        <span className="font-bold text-[#1E5336] uppercase tracking-wide text-[10px]">
+                        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#1E5336]">
                           {activeRes ? 'Current Reservation' : 'Upcoming Reservation'}
                         </span>
                         {countdownInfo?.statusText && (
-                          <span className={`px-2 py-0.5 text-[9px] font-bold rounded ${
-                            countdownInfo.isCurrent ? 'bg-amber-500 text-white animate-pulse' : 'bg-[#1E5336] text-white'
+                          <span className={`border px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] ${
+                            countdownInfo.isCurrent ? 'border-[#E1A728]/50 bg-[#E1A728]/10 text-[#8a6412]' : 'border-[#1E5336]/30 bg-[#1E5336]/10 text-[#1E5336]'
                           }`}>
                             {countdownInfo.statusText}
                           </span>
@@ -146,36 +135,36 @@ export default function AdminCourtsPage() {
                       </div>
                     </div>
                   ) : (
-                    <div className="mb-5 rounded border border-dashed border-[#222222]/20 bg-[#F3F0EC]/50 p-4 text-center text-xs text-[#6B756B]">
+                    <div className="mb-5 border border-dashed border-[#222222]/20 bg-[#F3F0EC]/50 p-4 text-center text-xs text-[#6B756B]">
                       No court reservations recorded for {selectedDate}.
                     </div>
                   )}
 
                   {/* Quick Admin Overrides */}
                   <div className="space-y-2 border-t border-[#222222]/10 pt-4">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[#6B756B]">Admin Status Override</p>
-                    <div className="grid grid-cols-2 gap-2 text-xs font-semibold">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#6B756B]">Admin status override</p>
+                    <div className="grid grid-cols-2 gap-2 text-[10px] font-bold uppercase tracking-[0.1em]">
                       <button
                         onClick={() => updateCourtOverrideStatus(court.id, null)}
-                        className={`rounded py-1.5 px-2 border transition ${!overrideStatus ? 'bg-[#1E5336] text-white border-[#1E5336]' : 'border-[#222222]/20 text-[#6B756B] hover:bg-[#F3F0EC]'}`}
+                        className={`border px-2 py-2 transition ${!overrideStatus ? 'border-[#1E5336] bg-[#1E5336] text-[#FDFBF7]' : 'border-[#222222]/20 text-[#6B756B] hover:border-[#1E5336] hover:text-[#1E5336]'}`}
                       >
                         Auto (Default)
                       </button>
                       <button
                         onClick={() => updateCourtOverrideStatus(court.id, 'available')}
-                        className={`rounded py-1.5 px-2 border transition ${overrideStatus === 'available' ? 'bg-emerald-600 text-white border-emerald-600' : 'border-[#222222]/20 text-[#6B756B] hover:bg-[#F3F0EC]'}`}
+                        className={`border px-2 py-2 transition ${overrideStatus === 'available' ? 'border-[#1E5336] bg-[#1E5336] text-[#FDFBF7]' : 'border-[#222222]/20 text-[#6B756B] hover:border-[#1E5336] hover:text-[#1E5336]'}`}
                       >
                         Set Available
                       </button>
                       <button
                         onClick={() => updateCourtOverrideStatus(court.id, 'occupied')}
-                        className={`rounded py-1.5 px-2 border transition ${overrideStatus === 'occupied' ? 'bg-rose-600 text-white border-rose-600' : 'border-[#222222]/20 text-[#6B756B] hover:bg-[#F3F0EC]'}`}
+                        className={`border px-2 py-2 transition ${overrideStatus === 'occupied' ? 'border-rose-500/40 bg-rose-700 text-white' : 'border-rose-500/30 text-rose-700 hover:bg-rose-700 hover:text-white'}`}
                       >
                         Mark Occupied
                       </button>
                       <button
                         onClick={() => updateCourtOverrideStatus(court.id, 'maintenance')}
-                        className={`rounded py-1.5 px-2 border transition ${overrideStatus === 'maintenance' ? 'bg-zinc-700 text-white border-zinc-700' : 'border-[#222222]/20 text-[#6B756B] hover:bg-[#F3F0EC]'}`}
+                        className={`border px-2 py-2 transition ${overrideStatus === 'maintenance' ? 'border-[#222222]/40 bg-[#222222] text-[#FDFBF7]' : 'border-[#222222]/20 text-[#6B756B] hover:border-[#222222]/50 hover:text-[#222222]'}`}
                       >
                         Set Maintenance
                       </button>
@@ -185,26 +174,26 @@ export default function AdminCourtsPage() {
 
                 {/* Complete Reservation Schedule for the Selected Date */}
                 <div className="mt-6 border-t border-[#222222]/10 pt-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <p className="text-[11px] font-bold uppercase text-[#6B756B]">
+                  <div className="mb-2 flex items-center justify-between">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#6B756B]">
                       Complete Schedule ({selectedDate})
                     </p>
-                    <span className="text-[10px] font-semibold text-[#1E5336]">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#1E5336]">
                       {courtReservations.length} slot{courtReservations.length === 1 ? '' : 's'}
                     </span>
                   </div>
 
-                  <div className="max-h-44 overflow-y-auto space-y-1.5 pr-1 text-xs">
+                  <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1 text-xs">
                     {courtReservations.length > 0 ? (
                       courtReservations.map((res) => {
                         const endT = calculateEndTime(res.time, res.duration)
                         const isPaid = res.paymentStatus === 'paid'
                         return (
-                          <div key={res.id} className="flex flex-col gap-0.5 p-2 rounded bg-[#F3F0EC] border border-[#222222]/10">
+                          <div key={res.id} className="flex flex-col gap-0.5 border border-[#222222]/10 bg-[#F3F0EC]/50 p-2">
                             <div className="flex items-center justify-between font-bold text-[#1E5336]">
                               <span>{res.time} – {endT}</span>
-                              <span className={`px-1.5 py-0.2 text-[8px] uppercase rounded font-bold ${
-                                isPaid ? 'bg-green-200 text-green-800' : 'bg-amber-200 text-amber-800'
+                              <span className={`inline-block border px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.1em] ${
+                                isPaid ? 'border-[#1E5336]/30 bg-[#1E5336]/10 text-[#1E5336]' : 'border-[#E1A728]/50 bg-[#E1A728]/10 text-[#8a6412]'
                               }`}>
                                 {res.paymentStatus}
                               </span>
@@ -217,7 +206,7 @@ export default function AdminCourtsPage() {
                         )
                       })
                     ) : (
-                      <p className="text-[11px] text-[#6B756B] italic py-2">No reservations booked on this date.</p>
+                      <p className="py-2 text-[11px] italic text-[#6B756B]">No reservations booked on this date.</p>
                     )}
                   </div>
                 </div>
