@@ -440,10 +440,7 @@ export default function AdminDashboardPage() {
                     >
                       View dashboard
                     </button>
-                    <Link
-                      href={`/admin/bookings?category=${area.id}`}
-                      className="text-[#1E5336] hover:underline"
-                    >
+                    <Link href="/admin/bookings" className="text-[#1E5336] hover:underline">
                       Manage bookings →
                     </Link>
                   </div>

@@ -55,21 +55,7 @@ type BookingStats = {
   today: number
   pending: number
   unpaidVenue: number
-  categories: {
-    pickleball: number
-    cottageEvent: number
-    other: number
-  }
 }
-
-type FacilityCategory = 'overall' | 'pickleball' | 'cottageEvent' | 'other'
-
-const FACILITY_CATEGORIES: Array<{ id: FacilityCategory; label: string }> = [
-  { id: 'overall', label: 'Overall' },
-  { id: 'pickleball', label: 'Pickleball' },
-  { id: 'cottageEvent', label: 'Cottage & Events' },
-  { id: 'other', label: 'Other' },
-]
 
 type BookingDraft = {
   status: string
@@ -118,7 +104,6 @@ const emptyStats: BookingStats = {
   today: 0,
   pending: 0,
   unpaidVenue: 0,
-  categories: { pickleball: 0, cottageEvent: 0, other: 0 },
 }
 
 function SkeletonBlock({ className, delay = 0 }: { className: string; delay?: number }) {
@@ -237,7 +222,6 @@ export default function AdminBookingsPage() {
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [filter, setFilter] = useState<'all' | 'today' | 'unpaid' | 'pending' | 'confirmed' | 'completed' | 'archived'>('all')
-  const [facilityCategory, setFacilityCategory] = useState<FacilityCategory>('overall')
   const [page, setPage] = useState(1)
   const [pagination, setPagination] = useState<BookingPagination>(emptyPagination)
   const [stats, setStats] = useState<BookingStats>(emptyStats)
@@ -290,7 +274,6 @@ export default function AdminBookingsPage() {
           today: todayIso(),
         })
         if (debouncedSearch.trim()) params.set('search', debouncedSearch.trim())
-        if (facilityCategory !== 'overall') params.set('category', facilityCategory)
 
         const res = await fetch(`/api/bookings?${params.toString()}`, { cache: 'no-store' })
         if (!res.ok) throw new Error('Could not load bookings')
@@ -314,7 +297,7 @@ export default function AdminBookingsPage() {
         if (!silent) setLoading(false)
       }
     },
-    [page, filter, debouncedSearch, facilityCategory],
+    [page, filter, debouncedSearch],
   )
 
   useEffect(() => {
@@ -618,24 +601,10 @@ export default function AdminBookingsPage() {
     setQrError('')
   }
 
-  // Deep links: ?category=cottage preselects the facility filter (from the
-  // dashboard hub), and ?ref=ROL-XXXX opens that guest. Fetch the single
-  // record for a ref so pagination does not hide it.
+  // Deep link from the dashboard: /admin/bookings?ref=ROL-XXXX opens that guest.
+  // Fetch the single record so pagination does not hide it.
   useEffect(() => {
-    const searchParams = new URLSearchParams(window.location.search)
-    const categoryParam = searchParams.get('category')
-    if (
-      categoryParam === 'pickleball' ||
-      categoryParam === 'cottage' ||
-      categoryParam === 'event' ||
-      categoryParam === 'cottageEvent' ||
-      categoryParam === 'other'
-    ) {
-      setFacilityCategory(
-        categoryParam === 'cottage' || categoryParam === 'event' ? 'cottageEvent' : categoryParam,
-      )
-    }
-    const ref = searchParams.get('ref')
+    const ref = new URLSearchParams(window.location.search).get('ref')
     if (!ref) return
     let cancelled = false
     fetch(`/api/bookings?reference=${encodeURIComponent(ref)}`, { cache: 'no-store' })
@@ -945,45 +914,6 @@ export default function AdminBookingsPage() {
             {notice}
           </div>
         )}
-
-        <div
-          className="mb-3 flex flex-wrap items-center gap-1.5"
-          role="group"
-          aria-label="Facility category"
-        >
-          <span className="mr-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#6B756B]">
-            Category:
-          </span>
-          {FACILITY_CATEGORIES.map((cat) => {
-            const active = facilityCategory === cat.id
-            const count =
-              cat.id === 'overall'
-                ? stats.categories.pickleball +
-                  stats.categories.cottageEvent +
-                  stats.categories.other
-                : stats.categories[cat.id]
-            return (
-              <button
-                key={cat.id}
-                onClick={() => {
-                  setFacilityCategory(cat.id)
-                  setPage(1)
-                }}
-                aria-pressed={active}
-                className={`border px-3.5 py-2 text-[10px] font-bold uppercase tracking-[0.12em] transition ${
-                  active
-                    ? 'border-[#1E5336] bg-[#1E5336] text-[#FDFBF7]'
-                    : 'border-[#222222]/15 bg-[#FDFBF7] text-[#6B756B] hover:border-[#1E5336] hover:text-[#1E5336]'
-                }`}
-              >
-                {cat.label}
-                <span className={`ml-1.5 ${active ? 'text-[#E1A728]' : 'text-[#6B756B]/70'}`}>
-                  ({count})
-                </span>
-              </button>
-            )
-          })}
-        </div>
 
         <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap gap-1.5">
