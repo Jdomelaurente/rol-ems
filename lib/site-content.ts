@@ -67,9 +67,9 @@ export const defaultSiteContent: SiteContent = {
   poolHouse: {
     image: '/sports-events/poolhouse.jpg',
     eyebrow: 'Leisure',
-    heading: 'The long way\naround.',
+    heading: 'Slow down by\nthe pool house.',
     paragraph:
-      'Sun on the water, cold drinks close by, and not a single rush. This is the leisure side of ROL-EMS — the part that lets you breathe.',
+      'Pull up a chair by the water, grab something cold from the pool house, and let the day slow down. This is leisure at ROL-EMS — simple, shaded, and unhurried.',
     linkLabel: 'See the pool house',
     linkHref: '#facilities',
   },
