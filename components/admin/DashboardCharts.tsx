@@ -38,9 +38,13 @@ function ChartCard({ title, note, children }: { title: string; note?: string; ch
 export default function DashboardCharts({
   reservations,
   paddles,
+  paddleRentals = [],
+  coachingBookings = [],
 }: {
   reservations: Reservation[]
   paddles: Paddle[]
+  paddleRentals?: Array<{ status: string; totalPrice?: number; totalFee?: number }>
+  coachingBookings?: Array<{ status: string; totalPrice?: number }>
 }) {
   const trend = useMemo(() => {
     const days = lastNDays(30)
@@ -76,6 +80,42 @@ export default function DashboardCharts({
     const counts = labels.map((s) => paddles.filter((p) => p.availability === s).length)
     return { labels, counts }
   }, [paddles])
+
+  const revenueSources = useMemo(() => {
+    const labels = ['Court bookings', 'Paddle rentals', 'Coaching lessons']
+    const values = [
+      reservations
+        .filter((r) => r.paymentStatus === 'paid')
+        .reduce((s, r) => s + (r.total || 0), 0),
+      paddleRentals
+        .filter((r) => r.status === 'Active' || r.status === 'Returned')
+        .reduce((s, r) => s + (r.totalPrice ?? r.totalFee ?? 0), 0),
+      coachingBookings
+        .filter((b) => b.status === 'confirmed' || b.status === 'completed')
+        .reduce((s, b) => s + (b.totalPrice || 0), 0),
+    ]
+    return { labels, values, total: values.reduce((s, v) => s + v, 0) }
+  }, [reservations, paddleRentals, coachingBookings])
+
+  const revenueByCourt = useMemo(() => {
+    const map = new Map<string, number>()
+    reservations
+      .filter((r) => r.paymentStatus === 'paid')
+      .forEach((r) => map.set(r.court, (map.get(r.court) || 0) + (r.total || 0)))
+    const sorted = [...map.entries()].sort((a, b) => b[1] - a[1])
+    return { labels: sorted.map(([c]) => c), values: sorted.map(([, n]) => n) }
+  }, [reservations])
+
+  const statusBreakdown = useMemo(() => {
+    return {
+      labels: ['Confirmed', 'Pending', 'In progress'],
+      counts: [
+        reservations.filter((r) => r.bookingStatus === 'confirmed').length,
+        reservations.filter((r) => r.bookingStatus === 'pending').length,
+        reservations.filter((r) => r.bookingStatus === 'in-progress').length,
+      ],
+    }
+  }, [reservations])
 
   const trendOptions = {
     responsive: true,
@@ -177,6 +217,42 @@ export default function DashboardCharts({
     ],
   }
 
+  const revenueSourceData = {
+    labels: revenueSources.labels,
+    datasets: [
+      {
+        data: revenueSources.values,
+        backgroundColor: [chartColors.emerald, chartColors.gold, chartColors.slate],
+        borderColor: chartColors.cream,
+        borderWidth: 2,
+      },
+    ],
+  }
+
+  const courtRevenueData = {
+    labels: revenueByCourt.labels,
+    datasets: [
+      {
+        data: revenueByCourt.values,
+        backgroundColor: chartColors.green,
+        borderRadius: 2,
+        barPercentage: 0.6,
+      },
+    ],
+  }
+
+  const reservationStatusData = {
+    labels: statusBreakdown.labels,
+    datasets: [
+      {
+        data: statusBreakdown.counts,
+        backgroundColor: [chartColors.emerald, chartColors.gold, chartColors.slate],
+        borderColor: chartColors.cream,
+        borderWidth: 2,
+      },
+    ],
+  }
+
   const isEmpty = reservations.length === 0
 
   return (
@@ -232,6 +308,36 @@ export default function DashboardCharts({
           <MiniStat label="Paddles" value={`${paddles.length}`} sub="in inventory" />
           <MiniStat label="Paid reservations" value={`${payment.paid}`} sub="confirmed revenue" />
           <MiniStat label="Pending action" value={`${payment.pending}`} sub="needs verification" />
+        </div>
+      </ChartCard>
+
+      <ChartCard title="Revenue Sources" note={revenueSources.total > 0 ? `₱${revenueSources.total.toLocaleString()} total` : undefined}>
+        <div className="h-64 lg:h-72">
+          {revenueSources.total === 0 ? (
+            <EmptyState text="No paid revenue recorded yet." />
+          ) : (
+            <ChartCanvas type="doughnut" data={revenueSourceData as never} options={doughnutOptions as never} />
+          )}
+        </div>
+      </ChartCard>
+
+      <ChartCard title="Revenue by Court" note="Paid bookings">
+        <div className="h-64 lg:h-72">
+          {revenueByCourt.labels.length === 0 ? (
+            <EmptyState text="No paid court bookings yet." />
+          ) : (
+            <ChartCanvas type="bar" data={courtRevenueData as never} options={barOptions as never} />
+          )}
+        </div>
+      </ChartCard>
+
+      <ChartCard title="Reservation Status" note={`${reservations.length} total`}>
+        <div className="h-64 lg:h-72">
+          {isEmpty ? (
+            <EmptyState text="No reservations yet." />
+          ) : (
+            <ChartCanvas type="doughnut" data={reservationStatusData as never} options={doughnutOptions as never} />
+          )}
         </div>
       </ChartCard>
     </div>
