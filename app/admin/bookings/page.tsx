@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Download,
   ExternalLink,
   Loader2,
   Pencil,
@@ -54,7 +55,21 @@ type BookingStats = {
   today: number
   pending: number
   unpaidVenue: number
+  categories: {
+    pickleball: number
+    cottageEvent: number
+    other: number
+  }
 }
+
+type FacilityCategory = 'overall' | 'pickleball' | 'cottageEvent' | 'other'
+
+const FACILITY_CATEGORIES: Array<{ id: FacilityCategory; label: string }> = [
+  { id: 'overall', label: 'Overall' },
+  { id: 'pickleball', label: 'Pickleball' },
+  { id: 'cottageEvent', label: 'Cottage & Events' },
+  { id: 'other', label: 'Other' },
+]
 
 type BookingDraft = {
   status: string
@@ -103,6 +118,7 @@ const emptyStats: BookingStats = {
   today: 0,
   pending: 0,
   unpaidVenue: 0,
+  categories: { pickleball: 0, cottageEvent: 0, other: 0 },
 }
 
 function SkeletonBlock({ className, delay = 0 }: { className: string; delay?: number }) {
@@ -221,6 +237,7 @@ export default function AdminBookingsPage() {
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [filter, setFilter] = useState<'all' | 'today' | 'unpaid' | 'pending' | 'confirmed' | 'completed' | 'archived'>('all')
+  const [facilityCategory, setFacilityCategory] = useState<FacilityCategory>('overall')
   const [page, setPage] = useState(1)
   const [pagination, setPagination] = useState<BookingPagination>(emptyPagination)
   const [stats, setStats] = useState<BookingStats>(emptyStats)
@@ -240,8 +257,13 @@ export default function AdminBookingsPage() {
   const [selectedRefs, setSelectedRefs] = useState<string[]>([])
   const [bulkWorking, setBulkWorking] = useState(false)
   const [confirmAction, setConfirmAction] = useState<{
-    type: 'archive' | 'delete'
+    type: 'archive' | 'delete' | 'moveOld'
     bookings: Booking[]
+  } | null>(null)
+  const [notice, setNotice] = useState('')
+  const [oldBookingsPreview, setOldBookingsPreview] = useState<{
+    count: number
+    cutoff: string
   } | null>(null)
   const [statusModal, setStatusModal] = useState<Booking | null>(null)
   const [editDraft, setEditDraft] = useState<BookingDraft | null>(null)
@@ -258,6 +280,7 @@ export default function AdminBookingsPage() {
     async (silent = false) => {
       if (!silent) setLoading(true)
       setError('')
+      setNotice('')
       try {
         const params = new URLSearchParams({
           paginate: '1',
@@ -267,6 +290,7 @@ export default function AdminBookingsPage() {
           today: todayIso(),
         })
         if (debouncedSearch.trim()) params.set('search', debouncedSearch.trim())
+        if (facilityCategory !== 'overall') params.set('category', facilityCategory)
 
         const res = await fetch(`/api/bookings?${params.toString()}`, { cache: 'no-store' })
         if (!res.ok) throw new Error('Could not load bookings')
@@ -290,7 +314,7 @@ export default function AdminBookingsPage() {
         if (!silent) setLoading(false)
       }
     },
-    [page, filter, debouncedSearch],
+    [page, filter, debouncedSearch, facilityCategory],
   )
 
   useEffect(() => {
@@ -503,9 +527,74 @@ export default function AdminBookingsPage() {
     }
   }
 
+  const moveOldBookingsToPc = async (): Promise<boolean> => {
+    setBulkWorking(true)
+    setError('')
+    setNotice('')
+    try {
+      const res = await fetch('/api/admin/bookings/archive-old', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dryRun: false }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Could not move old bookings to this PC')
+      if (data.message) throw new Error(data.message)
+      await load(true)
+      setNotice(
+        `Saved ${data.exported ?? 0} booking(s) older than 5 months to this PC ` +
+          `(${data.deleted ?? 0} deleted from Supabase, ${data.photosDeleted ?? 0} photo(s) removed from storage). ` +
+          `Excel file: bookings-archive.xlsx in .local-db/booking-exports/.`,
+      )
+      if (Array.isArray(data.errors) && data.errors.length > 0) {
+        setError(`${data.errors.length} item(s) need attention — see server logs. First: ${data.errors[0]}`)
+      }
+      return true
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not move old bookings to this PC')
+      return false
+    } finally {
+      setBulkWorking(false)
+    }
+  }
+
+  const openMoveOldDialog = async () => {
+    setError('')
+    setNotice('')
+    try {
+      const res = await fetch('/api/admin/bookings/archive-old', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dryRun: true }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Could not check old bookings')
+      if (!data.enabled) {
+        setError(
+          data.message ||
+            'This only works while the app runs on your PC (npm run dev). Nothing was moved or deleted.',
+        )
+        return
+      }
+      if (!data.eligible) {
+        setNotice(`No bookings are older than 5 months yet (cutoff: ${data.cutoff}). Nothing to move.`)
+        return
+      }
+      setOldBookingsPreview({ count: data.eligible, cutoff: data.cutoff })
+      setConfirmAction({ type: 'moveOld', bookings: [] })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not check old bookings')
+    }
+  }
+
   const runConfirmedAction = async () => {
     if (!confirmAction) return
     const { type, bookings } = confirmAction
+    if (type === 'moveOld') {
+      const ok = await moveOldBookingsToPc()
+      if (ok) setConfirmAction(null)
+      return
+    }
     const ok =
       bookings.length === 1
         ? type === 'archive'
@@ -529,10 +618,24 @@ export default function AdminBookingsPage() {
     setQrError('')
   }
 
-  // Deep link from the dashboard: /admin/bookings?ref=ROL-XXXX opens that guest.
-  // Fetch the single record so pagination does not hide it.
+  // Deep links: ?category=cottage preselects the facility filter (from the
+  // dashboard hub), and ?ref=ROL-XXXX opens that guest. Fetch the single
+  // record for a ref so pagination does not hide it.
   useEffect(() => {
-    const ref = new URLSearchParams(window.location.search).get('ref')
+    const searchParams = new URLSearchParams(window.location.search)
+    const categoryParam = searchParams.get('category')
+    if (
+      categoryParam === 'pickleball' ||
+      categoryParam === 'cottage' ||
+      categoryParam === 'event' ||
+      categoryParam === 'cottageEvent' ||
+      categoryParam === 'other'
+    ) {
+      setFacilityCategory(
+        categoryParam === 'cottage' || categoryParam === 'event' ? 'cottageEvent' : categoryParam,
+      )
+    }
+    const ref = searchParams.get('ref')
     if (!ref) return
     let cancelled = false
     fetch(`/api/bookings?reference=${encodeURIComponent(ref)}`, { cache: 'no-store' })
@@ -837,6 +940,51 @@ export default function AdminBookingsPage() {
           </div>
         )}
 
+        {notice && (
+          <div className="mb-4 border border-[#1E5336]/30 bg-[#1E5336]/5 px-4 py-3 text-xs text-[#1E5336]">
+            {notice}
+          </div>
+        )}
+
+        <div
+          className="mb-3 flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Facility category"
+        >
+          <span className="mr-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#6B756B]">
+            Category:
+          </span>
+          {FACILITY_CATEGORIES.map((cat) => {
+            const active = facilityCategory === cat.id
+            const count =
+              cat.id === 'overall'
+                ? stats.categories.pickleball +
+                  stats.categories.cottageEvent +
+                  stats.categories.other
+                : stats.categories[cat.id]
+            return (
+              <button
+                key={cat.id}
+                onClick={() => {
+                  setFacilityCategory(cat.id)
+                  setPage(1)
+                }}
+                aria-pressed={active}
+                className={`border px-3.5 py-2 text-[10px] font-bold uppercase tracking-[0.12em] transition ${
+                  active
+                    ? 'border-[#1E5336] bg-[#1E5336] text-[#FDFBF7]'
+                    : 'border-[#222222]/15 bg-[#FDFBF7] text-[#6B756B] hover:border-[#1E5336] hover:text-[#1E5336]'
+                }`}
+              >
+                {cat.label}
+                <span className={`ml-1.5 ${active ? 'text-[#E1A728]' : 'text-[#6B756B]/70'}`}>
+                  ({count})
+                </span>
+              </button>
+            )
+          })}
+        </div>
+
         <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap gap-1.5">
             {([
@@ -874,6 +1022,20 @@ export default function AdminBookingsPage() {
               className="w-full bg-transparent text-xs outline-none placeholder:text-[#6B756B]/60"
             />
           </label>
+
+          <button
+            onClick={() => void openMoveOldDialog()}
+            disabled={bulkWorking}
+            title="Save bookings older than 5 months to this PC (Excel + photos), then delete them from Supabase"
+            className="flex shrink-0 items-center gap-1.5 border border-[#222222]/20 bg-[#FDFBF7] px-3 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-[#6B756B] transition hover:border-[#1E5336] hover:text-[#1E5336] disabled:opacity-50"
+          >
+            {bulkWorking ? (
+              <Loader2 size={13} className="animate-spin" />
+            ) : (
+              <Download size={13} />
+            )}
+            Move 5-month-old bookings to this PC
+          </button>
         </div>
 
         {selectedBookings.length > 0 && (
@@ -1224,6 +1386,8 @@ export default function AdminBookingsPage() {
               <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-white/25 bg-white/10">
                 {confirmAction.type === 'delete' ? (
                   <AlertTriangle size={18} />
+                ) : confirmAction.type === 'moveOld' ? (
+                  <Download size={18} />
                 ) : (
                   <Archive size={18} />
                 )}
@@ -1236,25 +1400,41 @@ export default function AdminBookingsPage() {
                 >
                   {confirmAction.type === 'delete'
                     ? 'Permanent deletion'
-                    : confirmBookings.length > 1
-                      ? 'Archive bookings'
-                      : 'Archive booking'}
+                    : confirmAction.type === 'moveOld'
+                      ? 'Storage cleanup'
+                      : confirmBookings.length > 1
+                        ? 'Archive bookings'
+                        : 'Archive booking'}
                 </p>
                 <h2 id="confirm-action-title" className="mt-1 font-serif text-xl">
                   {confirmAction.type === 'delete'
                     ? confirmBookings.length > 1
                       ? `Delete ${confirmBookings.length} bookings permanently?`
                       : 'Delete permanently?'
-                    : confirmBookings.length > 1
-                      ? `Archive ${confirmBookings.length} bookings?`
-                      : 'Move to archive?'}
+                    : confirmAction.type === 'moveOld'
+                      ? 'Move old bookings to this PC?'
+                      : confirmBookings.length > 1
+                        ? `Archive ${confirmBookings.length} bookings?`
+                        : 'Move to archive?'}
                 </h2>
               </div>
             </div>
 
             <div className="px-6 py-5">
               <p className="text-xs leading-5 text-[#6B756B]">
-                {confirmAction.type === 'delete' ? (
+                {confirmAction.type === 'moveOld' ? (
+                  <>
+                    Save{' '}
+                    <span className="font-bold text-[#222222]">
+                      {oldBookingsPreview?.count ?? 0} booking(s)
+                    </span>{' '}
+                    with a booking date before{' '}
+                    <span className="font-bold text-[#222222]">{oldBookingsPreview?.cutoff}</span>{' '}
+                    to this PC (bookings-archive.xlsx + receipt photos), then delete them from
+                    Supabase to save storage. The PC copies are kept — the Supabase copies cannot
+                    be restored afterwards.
+                  </>
+                ) : confirmAction.type === 'delete' ? (
                   confirmBookings.length > 1 ? (
                     <>
                       Delete{' '}
@@ -1296,7 +1476,16 @@ export default function AdminBookingsPage() {
               </p>
 
               <div className="mt-4 border border-[#222222]/15 bg-[#F3F0EC]/60 px-3 py-2.5">
-                {confirmBookings.length === 1 && confirmFirst ? (
+                {confirmAction.type === 'moveOld' ? (
+                  <>
+                    <p className="text-xs font-bold text-[#222222]">
+                      {oldBookingsPreview?.count ?? 0} booking(s) to move
+                    </p>
+                    <p className="mt-0.5 text-[10px] text-[#6B756B]">
+                      Saved to .local-db/booking-exports/ on this PC, then deleted from Supabase.
+                    </p>
+                  </>
+                ) : confirmBookings.length === 1 && confirmFirst ? (
                   <>
                     <p className="text-xs font-bold text-[#222222]">
                       {confirmFirst.name || 'Guest'}
@@ -1349,6 +1538,8 @@ export default function AdminBookingsPage() {
                     <Loader2 size={13} className="animate-spin" />
                   ) : confirmAction.type === 'delete' ? (
                     <Trash2 size={13} />
+                  ) : confirmAction.type === 'moveOld' ? (
+                    <Download size={13} />
                   ) : (
                     <Archive size={13} />
                   )}
@@ -1358,9 +1549,11 @@ export default function AdminBookingsPage() {
                       ? confirmBookings.length > 1
                         ? `Delete ${confirmBookings.length} permanently`
                         : 'Delete permanently'
-                      : confirmBookings.length > 1
-                        ? `Archive ${confirmBookings.length}`
-                        : 'Archive booking'}
+                      : confirmAction.type === 'moveOld'
+                        ? 'Save to PC & delete'
+                        : confirmBookings.length > 1
+                          ? `Archive ${confirmBookings.length}`
+                          : 'Archive booking'}
                 </button>
               </div>
             </div>

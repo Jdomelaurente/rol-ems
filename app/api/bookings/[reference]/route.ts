@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { removeArchivedBookingFromPc, saveArchivedBookingToPc } from '@/lib/booking-archive'
 import { getSession } from '@/lib/auth/session'
 import { bookingsOverlap, isActiveBooking } from '@/lib/booking-overlap'
 import { sendReceiptEmail } from '@/lib/email'
@@ -232,6 +233,28 @@ export async function PATCH(
       where: { reference },
       data,
     })
+
+    // Archiving auto-saves a copy to this PC (Excel file + receipt photos)
+    // when the app runs locally. The booking stays in the database and
+    // restorable; the 5-month sweep deletes it from Supabase later.
+    if (archive === true) {
+      try {
+        await saveArchivedBookingToPc(updated as any)
+      } catch (err) {
+        console.warn(`Could not save archived booking ${updated.reference} to PC:`, err)
+      }
+    }
+
+    // Restoring mirrors archiving: the booking comes back out of the PC
+    // Excel archive (row + saved photos removed) and returns to the
+    // active list. Its Supabase record and photos were never touched.
+    if (archive === false) {
+      try {
+        await removeArchivedBookingFromPc(updated)
+      } catch (err) {
+        console.warn(`Could not remove restored booking ${updated.reference} from PC archive:`, err)
+      }
+    }
 
     // Send a fresh receipt when staff record a payment for the first time.
     const justPaid = booking.paymentStatus !== 'paid' && updated.paymentStatus === 'paid'

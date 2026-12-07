@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import type { Prisma } from '@/lib/generated/prisma/client'
+import { Prisma } from '@/lib/generated/prisma/client'
 import { prisma } from '@/lib/prisma'
+import { maybeAutoArchiveOldBookings } from '@/lib/booking-archive'
 import { bookingsOverlap, isActiveBooking } from '@/lib/booking-overlap'
 import { sendReceiptEmail } from '@/lib/email'
 
@@ -147,6 +148,10 @@ export async function GET(req: NextRequest) {
     // Paged list for the admin table. This keeps the payload small (5 rows at a
     // time) and lets the database do the filtering, sorting, and counting.
     if (params.get('paginate') === '1' && !reference) {
+      // Local servers periodically sweep bookings older than 5 months to
+      // this PC and delete them from Supabase (no-op in production).
+      maybeAutoArchiveOldBookings()
+
       const requestedPage = Math.max(1, Number.parseInt(params.get('page') || '1', 10) || 1)
       const pageSize = Math.min(
         MAX_PAGE_SIZE,
@@ -160,8 +165,49 @@ export async function GET(req: NextRequest) {
       const search = (params.get('search') || '').trim()
       const today = params.get('today') || localTodayIso()
 
+      // Facility category filter (dashboard hub deep links): pickleball
+      // matches its `facility` prefix, cottage & events share one category,
+      // other = everything else. Legacy ?category=cottage|event still work.
+      const categoryParam = params.get('category') || 'overall'
+      const normalizedCategory =
+        categoryParam === 'cottage' || categoryParam === 'event' ? 'cottageEvent' : categoryParam
+      const category: 'overall' | 'pickleball' | 'cottageEvent' | 'other' =
+        normalizedCategory === 'pickleball' ||
+        normalizedCategory === 'cottageEvent' ||
+        normalizedCategory === 'other'
+          ? normalizedCategory
+          : 'overall'
+      const categoryPrefix = category === 'pickleball' ? 'pickleball:' : null
+      const catSql =
+        categoryPrefix !== null
+          ? Prisma.sql`AND "facility" LIKE ${categoryPrefix + '%'}`
+          : category === 'cottageEvent'
+            ? Prisma.sql`AND ("facility" LIKE 'cottage:%' OR "facility" LIKE 'event:%')`
+            : category === 'other'
+              ? Prisma.sql`AND "facility" NOT LIKE 'pickleball:%' AND "facility" NOT LIKE 'cottage:%' AND "facility" NOT LIKE 'event:%'`
+              : Prisma.sql``
+
       const where: Prisma.BookingWhereInput =
         view === 'archived' ? { archivedAt: { not: null } } : { archivedAt: null }
+
+      if (categoryPrefix !== null) {
+        where.facility = { startsWith: categoryPrefix }
+      } else if (category === 'cottageEvent') {
+        where.AND = [
+          {
+            OR: [
+              { facility: { startsWith: 'cottage:' } },
+              { facility: { startsWith: 'event:' } },
+            ],
+          },
+        ]
+      } else if (category === 'other') {
+        where.AND = [
+          { NOT: { facility: { startsWith: 'pickleball:' } } },
+          { NOT: { facility: { startsWith: 'cottage:' } } },
+          { NOT: { facility: { startsWith: 'event:' } } },
+        ]
+      }
 
       if (view === 'today') where.date = today
       if (view === 'unpaid') {
@@ -192,23 +238,34 @@ export async function GET(req: NextRequest) {
           today: number
           pending: number
           unpaidVenue: number
+          catPickleball: number
+          catCottageEvent: number
+          catOther: number
         }>
       >`
         SELECT
-          COUNT(*) FILTER (WHERE "archivedAt" IS NULL)::int AS "active",
-          COUNT(*) FILTER (WHERE "archivedAt" IS NOT NULL)::int AS "archived",
-          COUNT(*) FILTER (WHERE "archivedAt" IS NULL AND "date" = ${today})::int AS "today",
+          COUNT(*) FILTER (WHERE "archivedAt" IS NULL ${catSql})::int AS "active",
+          COUNT(*) FILTER (WHERE "archivedAt" IS NOT NULL ${catSql})::int AS "archived",
+          COUNT(*) FILTER (WHERE "archivedAt" IS NULL ${catSql} AND "date" = ${today})::int AS "today",
           COUNT(*) FILTER (
-            WHERE "archivedAt" IS NULL
+            WHERE "archivedAt" IS NULL ${catSql}
               AND "status" = 'pending'
               AND "payment" <> 'cash'
               AND "paymentStatus" <> 'paid'
           )::int AS "pending",
           COUNT(*) FILTER (
-            WHERE "archivedAt" IS NULL
+            WHERE "archivedAt" IS NULL ${catSql}
               AND "payment" = 'cash'
               AND "paymentStatus" <> 'paid'
-          )::int AS "unpaidVenue"
+          )::int AS "unpaidVenue",
+          COUNT(*) FILTER (WHERE "archivedAt" IS NULL AND "facility" LIKE 'pickleball:%')::int AS "catPickleball",
+          COUNT(*) FILTER (WHERE "archivedAt" IS NULL AND ("facility" LIKE 'cottage:%' OR "facility" LIKE 'event:%'))::int AS "catCottageEvent",
+          COUNT(*) FILTER (
+            WHERE "archivedAt" IS NULL
+              AND "facility" NOT LIKE 'pickleball:%'
+              AND "facility" NOT LIKE 'cottage:%'
+              AND "facility" NOT LIKE 'event:%'
+          )::int AS "catOther"
         FROM "Booking"
       `
 
@@ -247,6 +304,11 @@ export async function GET(req: NextRequest) {
           today: todayCount,
           pending: pendingCount,
           unpaidVenue: unpaidVenueCount,
+          categories: {
+            pickleball: Number(row?.catPickleball ?? 0),
+            cottageEvent: Number(row?.catCottageEvent ?? 0),
+            other: Number(row?.catOther ?? 0),
+          },
         },
       })
     }
