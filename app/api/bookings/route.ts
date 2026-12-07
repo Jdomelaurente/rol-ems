@@ -229,8 +229,11 @@ export async function GET(req: NextRequest) {
       }
 
       // A single aggregate query keeps this endpoint to one connection at a
-      // time. Running six Prisma counts in parallel was exhausting Supabase's
-      // session-mode pool (EMAXCONNSESSION).
+      // time. Running counts in parallel was exhausting Supabase's
+      // session-mode pool (EMAXCONNSESSION). The raw query is safe here
+      // because lib/prisma.ts binds client methods (incl. $queryRaw) to the
+      // real Prisma client; the category-filtered stats below need the
+      // FILTER fragments.
       const statsRows = await prisma.$queryRaw<
         Array<{
           active: number
@@ -276,7 +279,8 @@ export async function GET(req: NextRequest) {
       const pendingCount = Number(row?.pending ?? 0)
       const unpaidVenueCount = Number(row?.unpaidVenue ?? 0)
 
-      const total = await prisma.booking.count({ where })
+      const isPlainAllView = view === 'all' && !search && category === 'overall'
+      const total = isPlainAllView ? active : await prisma.booking.count({ where })
 
       const totalPages = Math.max(1, Math.ceil(total / pageSize))
       const page = Math.min(requestedPage, totalPages)
@@ -330,6 +334,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(bookings)
   } catch (err) {
     console.warn('Booking list DB error, returning empty list:', err)
+    if (req.nextUrl.searchParams.get('paginate') === '1') {
+      return NextResponse.json({ error: 'Could not load bookings' }, { status: 500 })
+    }
     return NextResponse.json([])
   }
 }
