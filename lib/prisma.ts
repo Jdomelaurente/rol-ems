@@ -79,13 +79,45 @@ function createResilientPrismaProxy(): PrismaClient {
     }
   }
 
+  // Cache of client functions bound to the real client (see below).
+  const boundClientMethods = new Map<PropertyKey, Function>()
+
   const handler: ProxyHandler<any> = {
     get(_target, prop: string) {
       // If Real Prisma is configured, attempt real operation first with fallback
-      if (realClient && prop in realClient) {
-        const originalModel = (realClient as any)[prop]
-        if (typeof originalModel === 'object' && originalModel !== null) {
-          return new Proxy(originalModel, {
+      if (realClient) {
+        if (!(prop in realClient)) return undefined
+
+        const value = (realClient as any)[prop]
+
+        // Client functions ($queryRaw, $transaction, $connect, ...) must run
+        // with `this` set to the real client. Returning the bare function
+        // makes this proxy the receiver instead, and Prisma's own
+        // synchronous internals (e.g. _tracingHelper.runInChildSpan in
+        // _executeRequest) then pass through the object proxy below and
+        // come back as Promises. That corrupts the request (protocolQuery
+        // becomes a Promise, so `.query` is undefined and Prisma throws
+        // "Cannot read properties of undefined (reading 'arguments')").
+        // Binding preserves Prisma's lazy PrismaPromise return value too.
+        if (typeof value === 'function') {
+          const cached = boundClientMethods.get(prop)
+          if (cached) return cached
+          const bound: Function = value.bind(realClient)
+          boundClientMethods.set(prop, bound)
+          return bound
+        }
+
+        // Only model delegates get the fallback proxy. Internal client
+        // objects (_engine, _tracingHelper, _requestHandler, ...) must be
+        // returned untouched, or their synchronous methods would be
+        // async-wrapped (see above).
+        if (
+          value !== null &&
+          typeof value === 'object' &&
+          typeof prop === 'string' &&
+          !prop.startsWith('_')
+        ) {
+          return new Proxy(value, {
             get(modelTarget, method: string) {
               const originalMethod = modelTarget[method]
               if (typeof originalMethod === 'function') {
@@ -105,7 +137,7 @@ function createResilientPrismaProxy(): PrismaClient {
             },
           })
         }
-        return (realClient as any)[prop]
+        return value
       }
 
       // If no database configured, route to local mock handler
