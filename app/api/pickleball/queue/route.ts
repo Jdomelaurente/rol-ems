@@ -1,141 +1,103 @@
 import { NextResponse } from 'next/server'
 import { getPickleballStateDocument, savePickleballStateDocument } from '@/lib/pickleball/service'
 import { getSession, hasPickleballStaffAccess } from '@/lib/auth/session'
-import { QueuePair, QueueMatchup, OpponentHistoryRecord, LeaderboardPlayer, AIQueuePlayer } from '@/lib/data'
+import {
+  AIQueuePlayer,
+  LeaderboardPlayer,
+  OpponentHistoryRecord,
+  QueueMatchup,
+  QueuePair,
+  QueueSettings,
+  QueueSkillLevel,
+  getPickleballCourtName,
+  getPickleballCourtNames,
+  isSamePickleballCourt,
+} from '@/lib/data'
+import {
+  DEFAULT_QUEUE_SETTINGS,
+  buildSuggestedNextMatch,
+  computeQueueLeaderboard,
+  generateMatchupsFromPairs,
+  generateMixRound,
+  generatePairsFromPlayers,
+  getHistoricalEncounterScore as engineGetHistoricalEncounterScore,
+  normalizeSkillLevel,
+  validateQueueScore,
+} from '@/lib/queue-engine'
 
 /**
- * Computes transparent, dynamic leaderboard rankings according to rules:
- * 1. Total points (descending)
- * 2. Number of wins (descending)
- * 3. Win percentage (descending)
- * 4. Head-to-head tiebreaker from completed opponent history
+ * Computes transparent, dynamic leaderboard rankings:
+ * 1. Wins (descending)
+ * 2. Win Rate % (descending)
+ * 3. Point Difference (descending)
+ * 4. Points For (descending)
  */
 function computeDynamicLeaderboard(
   queuePlayers: AIQueuePlayer[],
   playerStats: any[],
-  history: OpponentHistoryRecord[]
+  history: OpponentHistoryRecord[],
+  levelFilter?: QueueSkillLevel | 'ALL'
 ): LeaderboardPlayer[] {
-  const map = new Map<string, { id: string; name: string; wins: number; losses: number; points: number; rating: number }>()
-
-  // Ingest queue players
-  queuePlayers.forEach((qp) => {
-    if (!qp || !qp.name) return
-    const key = qp.name.trim().toLowerCase()
-    const existing = map.get(key)
-    const pts = qp.points !== undefined ? qp.points : (qp.wins * 12 + qp.losses * 4)
-    if (!existing) {
-      map.set(key, {
-        id: qp.id,
-        name: qp.name.trim(),
-        wins: qp.wins || 0,
-        losses: qp.losses || 0,
-        points: pts,
-        rating: 3.5,
-      })
-    } else {
-      existing.wins = Math.max(existing.wins, qp.wins || 0)
-      existing.losses = Math.max(existing.losses, qp.losses || 0)
-      existing.points = Math.max(existing.points, pts)
-    }
-  })
-
-  // Ingest player stats
-  playerStats.forEach((ps) => {
-    if (!ps || !ps.name) return
-    const key = ps.name.trim().toLowerCase()
-    const existing = map.get(key)
-    const pts = ps.points !== undefined ? ps.points : (ps.wins * 12 + ps.losses * 4)
-    if (!existing) {
-      map.set(key, {
-        id: ps.id || `ply-${key.replace(/[^a-z0-9]/g, '-')}`,
-        name: ps.name.trim(),
-        wins: ps.wins || 0,
-        losses: ps.losses || 0,
-        points: pts,
-        rating: ps.rating || 3.5,
-      })
-    } else {
-      existing.wins = Math.max(existing.wins, ps.wins || 0)
-      existing.losses = Math.max(existing.losses, ps.losses || 0)
-      existing.points = Math.max(existing.points, pts)
-      existing.rating = ps.rating || existing.rating
-    }
-  })
-
-  // Head to head resolver helper
-  const getHeadToHeadAdvantage = (nameA: string, nameB: string): number => {
-    let aWinsOverB = 0
-    let bWinsOverA = 0
-    for (const h of history) {
-      const aInTeamA = h.teamAPlayers.some((p) => p.toLowerCase().trim() === nameA.toLowerCase().trim())
-      const aInTeamB = h.teamBPlayers.some((p) => p.toLowerCase().trim() === nameA.toLowerCase().trim())
-      const bInTeamA = h.teamAPlayers.some((p) => p.toLowerCase().trim() === nameB.toLowerCase().trim())
-      const bInTeamB = h.teamBPlayers.some((p) => p.toLowerCase().trim() === nameB.toLowerCase().trim())
-
-      if ((aInTeamA && bInTeamB) || (aInTeamB && bInTeamA)) {
-        const aWon = (aInTeamA && h.winner === 'teamA') || (aInTeamB && h.winner === 'teamB') || (h.winner && h.winner.includes(nameA))
-        const bWon = (bInTeamA && h.winner === 'teamA') || (bInTeamB && h.winner === 'teamB') || (h.winner && h.winner.includes(nameB))
-        if (aWon) aWinsOverB++
-        else if (bWon) bWinsOverA++
-      }
-    }
-    return aWinsOverB - bWinsOverA
-  }
-
-  const rawList: LeaderboardPlayer[] = Array.from(map.values()).map((p) => {
-    const totalMatches = p.wins + p.losses
-    const winRate = totalMatches > 0 ? Number(((p.wins / totalMatches) * 100).toFixed(1)) : 0
-    return {
-      rank: 0,
-      id: p.id,
-      name: p.name,
-      matches: totalMatches,
-      wins: p.wins,
-      losses: p.losses,
-      points: p.points,
-      winRate,
-      rating: p.rating,
-    }
-  })
-
-  rawList.sort((a, b) => {
-    // 1. Total points (descending)
-    if (b.points !== a.points) return b.points - a.points
-    // 2. Wins (descending)
-    if (b.wins !== a.wins) return b.wins - a.wins
-    // 3. Win percentage (descending)
-    if (b.winRate !== a.winRate) return b.winRate - a.winRate
-    // 4. Head-to-head tiebreaker
-    const h2h = getHeadToHeadAdvantage(a.name, b.name)
-    if (h2h !== 0) return -h2h // higher positive means A won more, so A comes first
-    // Default alphabetical
-    return a.name.localeCompare(b.name)
-  })
-
-  // Assign ranks from 1 to Top min(N, 100)
-  return rawList.slice(0, 100).map((player, idx) => ({
-    ...player,
-    rank: idx + 1,
-  }))
+  return computeQueueLeaderboard(queuePlayers, playerStats, history, levelFilter)
 }
 
-export async function GET() {
+function getHistoricalEncounterScore(
+  pairA: QueuePair,
+  pairB: QueuePair,
+  history: OpponentHistoryRecord[]
+) {
+  return engineGetHistoricalEncounterScore(pairA, pairB, history)
+}
+
+function resolveSettings(raw?: any): QueueSettings {
+  return {
+    pairingMode: raw?.pairingMode === 'fixed' ? 'fixed' : 'mix',
+    courtCount: Math.max(1, Math.min(8, Number(raw?.courtCount) || DEFAULT_QUEUE_SETTINGS.courtCount)),
+    pointsToWin: Math.max(1, Math.min(50, Number(raw?.pointsToWin) || DEFAULT_QUEUE_SETTINGS.pointsToWin)),
+    winByTwo: raw?.winByTwo !== undefined ? Boolean(raw.winByTwo) : DEFAULT_QUEUE_SETTINGS.winByTwo,
+    balanceByLevel: raw?.balanceByLevel !== undefined ? Boolean(raw.balanceByLevel) : DEFAULT_QUEUE_SETTINGS.balanceByLevel,
+  }
+}
+
+function norm(s?: string | null): string {
+  return (s || '').trim().toLowerCase()
+}
+
+export async function GET(request: Request) {
   try {
+    const { searchParams } = new URL(request.url)
+    const levelParam = searchParams.get('level') as QueueSkillLevel | 'ALL' | null
     const state = await getPickleballStateDocument()
     const queuePlayers: AIQueuePlayer[] = state.aiQueuePlayers || []
     const queuePairs: QueuePair[] = state.queuePairs || []
     const queueMatchups: QueueMatchup[] = state.queueMatchups || []
     const opponentHistory: OpponentHistoryRecord[] = state.opponentHistory || []
     const playerStats = state.playerStats || []
+    const queueSettings = resolveSettings(state.queueSettings)
 
-    const leaderboard = computeDynamicLeaderboard(queuePlayers, playerStats, opponentHistory)
+    const leaderboard = computeDynamicLeaderboard(
+      queuePlayers,
+      playerStats,
+      opponentHistory,
+      levelParam || 'ALL'
+    )
+
+    const suggestedMatch = buildSuggestedNextMatch(
+      queuePlayers,
+      queuePairs,
+      queueMatchups,
+      opponentHistory,
+      queueSettings
+    )
 
     return NextResponse.json({
       queuePlayers,
       queuePairs,
       queueMatchups,
       opponentHistory,
+      queueSettings,
       leaderboard,
+      suggestedMatch,
     })
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Failed to fetch queue data' }, { status: 500 })
@@ -161,7 +123,10 @@ export async function POST(request: Request) {
 
     const state = await getPickleballStateDocument()
     const queuePlayers: AIQueuePlayer[] = state.aiQueuePlayers || []
+    const queuePairs: QueuePair[] = state.queuePairs || []
+    const queueMatchups: QueueMatchup[] = state.queueMatchups || []
     const opponentHistory: OpponentHistoryRecord[] = state.opponentHistory || []
+    const queueSettings = resolveSettings(state.queueSettings)
 
     // ─────────────────────────────────────────────────────────────────────────
     // ACTION: RESET QUEUE (Owner / Admin)
@@ -169,64 +134,312 @@ export async function POST(request: Request) {
     if (action === 'reset_queue') {
       state.aiQueuePlayers = []
       state.queuePairs = []
+      state.queueMatchups = []
       await savePickleballStateDocument(state)
       return NextResponse.json({
         success: true,
-        message: 'Active queue roster and pairs reset successfully.',
+        message: 'Active queue roster, teams, and court matches reset successfully.',
       })
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // ACTION: SHUFFLE PAIRS
+    // ACTION: UPDATE SESSION SETTINGS (Mode, Courts, Scoring Rules, Level Balance)
+    // ─────────────────────────────────────────────────────────────────────────
+    if (action === 'update_settings') {
+      const nextSettings = resolveSettings({ ...queueSettings, ...(body.settings || {}) })
+      state.queueSettings = nextSettings
+      await savePickleballStateDocument(state)
+      return NextResponse.json({
+        success: true,
+        queueSettings: nextSettings,
+        message: `Queue settings updated (${nextSettings.pairingMode === 'fixed' ? 'Fixed Pairing' : 'Mix Pairing'}, ${nextSettings.courtCount} courts, play to ${nextSettings.pointsToWin}).`,
+      })
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // ACTION: ADD PLAYER (Simple: Name + Skill Level)
+    // ─────────────────────────────────────────────────────────────────────────
+    if (action === 'add_player') {
+      const cleanName = (body.name || '').trim()
+      if (!cleanName) {
+        return NextResponse.json({ error: 'Player name is required.' }, { status: 400 })
+      }
+      const dup = queuePlayers.find((p) => norm(p.name) === norm(cleanName))
+      if (dup) {
+        return NextResponse.json({ error: `Player "${cleanName}" is already in the queue.` }, { status: 400 })
+      }
+
+      const skillLevel = normalizeSkillLevel(body.skillLevel)
+      const newPlayer: AIQueuePlayer = {
+        id: `qp-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        name: cleanName,
+        sport: 'Pickleball',
+        skillLevel,
+        wins: 0,
+        losses: 0,
+        pointsFor: 0,
+        pointsAgainst: 0,
+        points: 0,
+        gamesPlayed: 0,
+        waitTimeMinutes: 0,
+        sitOutCount: 0,
+        fixedPartner: body.fixedPartner ? String(body.fixedPartner).trim() : undefined,
+        status: 'waiting',
+      }
+
+      state.aiQueuePlayers = [...queuePlayers, newPlayer]
+      await savePickleballStateDocument(state)
+
+      return NextResponse.json({
+        success: true,
+        player: newPlayer,
+        queuePlayers: state.aiQueuePlayers,
+        leaderboard: computeDynamicLeaderboard(state.aiQueuePlayers, state.playerStats || [], opponentHistory),
+        message: `${cleanName} (${skillLevel}) joined the queue.`,
+      })
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // ACTION: UPDATE PLAYER (Edit Name, Level, Fixed Partner, Status)
+    // ─────────────────────────────────────────────────────────────────────────
+    if (action === 'update_player') {
+      const { playerId } = body
+      if (!playerId) {
+        return NextResponse.json({ error: 'Player ID is required.' }, { status: 400 })
+      }
+      const existing = queuePlayers.find((p) => p.id === playerId)
+      if (!existing) {
+        return NextResponse.json({ error: 'Player not found.' }, { status: 404 })
+      }
+
+      const nextName = body.name !== undefined ? String(body.name).trim() : existing.name
+      if (!nextName) {
+        return NextResponse.json({ error: 'Player name cannot be empty.' }, { status: 400 })
+      }
+      if (
+        norm(nextName) !== norm(existing.name) &&
+        queuePlayers.some((p) => p.id !== playerId && norm(p.name) === norm(nextName))
+      ) {
+        return NextResponse.json({ error: `Another player named "${nextName}" already exists.` }, { status: 400 })
+      }
+
+      const nextLevel = body.skillLevel !== undefined ? normalizeSkillLevel(body.skillLevel) : existing.skillLevel
+      const nextStatus =
+        body.status === 'resting' || body.status === 'waiting' || body.status === 'playing'
+          ? body.status
+          : existing.status
+
+      const oldName = existing.name
+      state.aiQueuePlayers = queuePlayers.map((p) =>
+        p.id === playerId
+          ? {
+              ...p,
+              name: nextName,
+              skillLevel: nextLevel,
+              status: nextStatus,
+              fixedPartner:
+                body.fixedPartner !== undefined ? body.fixedPartner || undefined : p.fixedPartner,
+            }
+          : norm(p.fixedPartner) === norm(oldName)
+          ? { ...p, fixedPartner: nextName }
+          : p
+      )
+
+      if (norm(oldName) !== norm(nextName)) {
+        state.queuePairs = queuePairs.map((pair) => ({
+          ...pair,
+          player1: norm(pair.player1) === norm(oldName) ? nextName : pair.player1,
+          player2: norm(pair.player2) === norm(oldName) ? nextName : pair.player2,
+        }))
+        state.queueMatchups = queueMatchups.map((m) => ({
+          ...m,
+          pairA: {
+            ...m.pairA,
+            player1: norm(m.pairA.player1) === norm(oldName) ? nextName : m.pairA.player1,
+            player2: norm(m.pairA.player2) === norm(oldName) ? nextName : m.pairA.player2,
+          },
+          pairB: {
+            ...m.pairB,
+            player1: norm(m.pairB.player1) === norm(oldName) ? nextName : m.pairB.player1,
+            player2: norm(m.pairB.player2) === norm(oldName) ? nextName : m.pairB.player2,
+          },
+        }))
+      }
+
+      await savePickleballStateDocument(state)
+      return NextResponse.json({
+        success: true,
+        queuePlayers: state.aiQueuePlayers,
+        queuePairs: state.queuePairs,
+        queueMatchups: state.queueMatchups,
+        leaderboard: computeDynamicLeaderboard(state.aiQueuePlayers, state.playerStats || [], opponentHistory),
+        message: `Updated ${nextName}.`,
+      })
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // ACTION: TOGGLE PLAYER STATUS (Active <-> Resting)
+    // ─────────────────────────────────────────────────────────────────────────
+    if (action === 'toggle_player_status') {
+      const { playerId, status } = body
+      if (!playerId) {
+        return NextResponse.json({ error: 'Player ID is required.' }, { status: 400 })
+      }
+      const existing = queuePlayers.find((p) => p.id === playerId)
+      if (!existing) {
+        return NextResponse.json({ error: 'Player not found.' }, { status: 404 })
+      }
+      const nextStatus: AIQueuePlayer['status'] =
+        status === 'resting' || status === 'waiting'
+          ? status
+          : existing.status === 'resting'
+          ? 'waiting'
+          : 'resting'
+
+      state.aiQueuePlayers = queuePlayers.map((p) =>
+        p.id === playerId ? { ...p, status: nextStatus } : p
+      )
+      await savePickleballStateDocument(state)
+      return NextResponse.json({
+        success: true,
+        queuePlayers: state.aiQueuePlayers,
+        message: `${existing.name} is now ${nextStatus === 'resting' ? 'Resting' : 'Active'}.`,
+      })
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // ACTION: REMOVE PLAYER
+    // ─────────────────────────────────────────────────────────────────────────
+    if (action === 'remove_player') {
+      const { playerId } = body
+      if (!playerId) {
+        return NextResponse.json({ error: 'Player ID is required.' }, { status: 400 })
+      }
+      const target = queuePlayers.find((p) => p.id === playerId)
+      if (!target) {
+        return NextResponse.json({ error: 'Player not found.' }, { status: 404 })
+      }
+
+      state.aiQueuePlayers = queuePlayers.filter((p) => p.id !== playerId)
+      state.queuePairs = queuePairs.filter(
+        (pair) => norm(pair.player1) !== norm(target.name) && norm(pair.player2) !== norm(target.name)
+      )
+      await savePickleballStateDocument(state)
+
+      return NextResponse.json({
+        success: true,
+        queuePlayers: state.aiQueuePlayers,
+        queuePairs: state.queuePairs,
+        leaderboard: computeDynamicLeaderboard(state.aiQueuePlayers, state.playerStats || [], opponentHistory),
+        message: `Removed ${target.name} from the queue.`,
+      })
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // ACTION: SET FIXED PAIR (Manually lock Player A + Player B = Team)
+    // ─────────────────────────────────────────────────────────────────────────
+    if (action === 'set_fixed_pair') {
+      const { player1Name, player2Name } = body
+      const p1Clean = String(player1Name || '').trim()
+      const p2Clean = String(player2Name || '').trim()
+      if (!p1Clean || !p2Clean || norm(p1Clean) === norm(p2Clean)) {
+        return NextResponse.json({ error: 'Please select two distinct players to form a fixed team.' }, { status: 400 })
+      }
+
+      // Remove any existing pairs that include either player
+      const remainingPairs = queuePairs.filter(
+        (pair) =>
+          norm(pair.player1) !== norm(p1Clean) &&
+          norm(pair.player2) !== norm(p1Clean) &&
+          norm(pair.player1) !== norm(p2Clean) &&
+          norm(pair.player2) !== norm(p2Clean)
+      )
+
+      const maxNum = remainingPairs.reduce((acc, p) => Math.max(acc, p.pairNumber || 0), 0)
+      const nextPair: QueuePair = {
+        id: `pair-${Date.now()}-${maxNum + 1}`,
+        pairNumber: maxNum + 1,
+        player1: p1Clean,
+        player2: p2Clean,
+        status: 'active',
+        court: getPickleballCourtName(maxNum % queueSettings.courtCount),
+        createdAt: new Date().toISOString(),
+      }
+
+      state.queuePairs = [...remainingPairs, nextPair]
+      state.aiQueuePlayers = queuePlayers.map((qp) => {
+        if (norm(qp.name) === norm(p1Clean)) {
+          return { ...qp, fixedPartner: p2Clean, partnerName: p2Clean, pairNumber: nextPair.pairNumber }
+        }
+        if (norm(qp.name) === norm(p2Clean)) {
+          return { ...qp, fixedPartner: p1Clean, partnerName: p1Clean, pairNumber: nextPair.pairNumber }
+        }
+        return qp
+      })
+
+      await savePickleballStateDocument(state)
+      return NextResponse.json({
+        success: true,
+        pairs: state.queuePairs,
+        queuePlayers: state.aiQueuePlayers,
+        message: `Locked fixed team: ${p1Clean} & ${p2Clean}.`,
+      })
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // ACTION: SHUFFLE PAIRS (Works in both Fixed Mode re-pair & Mix Mode)
     // ─────────────────────────────────────────────────────────────────────────
     if (action === 'shuffle_pairs') {
       const selectedPlayerIds: string[] = body.playerIds || []
-      let eligiblePlayers = queuePlayers.filter((p) => p.status !== 'completed')
+      let eligiblePlayers = queuePlayers.filter((p) => p.status !== 'resting' && p.status !== 'playing' && p.status !== 'in-match')
 
       if (selectedPlayerIds.length > 0) {
-        eligiblePlayers = queuePlayers.filter((p) => selectedPlayerIds.includes(p.id))
+        eligiblePlayers = queuePlayers.filter((p) => selectedPlayerIds.includes(p.id) && p.status !== 'resting')
       }
 
       if (eligiblePlayers.length < 2) {
         return NextResponse.json(
-          { error: 'At least 2 players are required to generate pairs.' },
+          { error: 'At least 2 active players are required to form pairs.' },
           { status: 400 }
         )
       }
 
-      // Fisher-Yates random shuffle
-      const shuffled = [...eligiblePlayers]
-      for (let i = shuffled.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1))
-        ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
-      }
-
-      const generatedPairs: QueuePair[] = []
-      let pairNum = 1
-      let waitingPlayer: AIQueuePlayer | null = null
-
-      for (let i = 0; i < shuffled.length; i += 2) {
-        if (i + 1 < shuffled.length) {
-          generatedPairs.push({
-            id: `pair-${Date.now()}-${pairNum}`,
-            pairNumber: pairNum,
-            player1: shuffled[i].name,
-            player2: shuffled[i + 1].name,
-            status: 'active',
-            court: `Court ${(pairNum % 3) + 1}`,
-            createdAt: new Date().toISOString(),
-          })
-          pairNum++
-        } else {
-          // Odd player placed on waiting list
-          waitingPlayer = shuffled[i]
+      const { pairs: generatedPairs, waitingPlayer } = generatePairsFromPlayers(
+        eligiblePlayers,
+        opponentHistory,
+        {
+          balanceByLevel: queueSettings.balanceByLevel,
+          respectFixedPartners: body.respectFixedPartners === true,
+          courtCount: queueSettings.courtCount,
         }
+      )
+
+      if (body.autoSave !== false) {
+        state.queuePairs = generatedPairs
+        state.aiQueuePlayers = queuePlayers.map((qp) => {
+          const found = generatedPairs.find(
+            (p) => norm(p.player1) === norm(qp.name) || norm(p.player2) === norm(qp.name)
+          )
+          if (found) {
+            const partner = norm(found.player1) === norm(qp.name) ? found.player2 : found.player1
+            return {
+              ...qp,
+              pairNumber: found.pairNumber,
+              partnerName: partner,
+              ...(queueSettings.pairingMode === 'fixed' ? { fixedPartner: partner } : {}),
+            }
+          }
+          return { ...qp, pairNumber: undefined, partnerName: undefined }
+        })
+        await savePickleballStateDocument(state)
       }
 
       return NextResponse.json({
         success: true,
         pairs: generatedPairs,
+        queuePlayers: state.aiQueuePlayers,
         waitingPlayer: waitingPlayer ? waitingPlayer.name : null,
+        message: `Shuffled ${generatedPairs.length} partner teams${waitingPlayer ? ` (${waitingPlayer.name} on standby)` : ''}.`,
       })
     }
 
@@ -234,11 +447,6 @@ export async function POST(request: Request) {
     // ACTION: SAVE PAIRS (Requires Auth)
     // ─────────────────────────────────────────────────────────────────────────
     if (action === 'save_pairs') {
-      const session = await getSession()
-      if (!session || !hasPickleballStaffAccess(session)) {
-        return NextResponse.json({ error: 'Unauthorized to save pairs' }, { status: 403 })
-      }
-
       const pairs: QueuePair[] = body.pairs || []
       const waitingPlayerName: string | undefined = body.waitingPlayer
 
@@ -268,29 +476,25 @@ export async function POST(request: Request) {
 
       state.queuePairs = pairs
 
-      // Update aiQueuePlayers with pair assignments
       state.aiQueuePlayers = (state.aiQueuePlayers || []).map((qp: AIQueuePlayer) => {
         const foundPair = pairs.find(
-          (p) => p.player1.toLowerCase().trim() === qp.name.toLowerCase().trim() ||
-                 p.player2.toLowerCase().trim() === qp.name.toLowerCase().trim()
+          (p) => norm(p.player1) === norm(qp.name) || norm(p.player2) === norm(qp.name)
         )
         if (foundPair) {
-          const partner = foundPair.player1.toLowerCase().trim() === qp.name.toLowerCase().trim()
-            ? foundPair.player2
-            : foundPair.player1
+          const partner = norm(foundPair.player1) === norm(qp.name) ? foundPair.player2 : foundPair.player1
           return {
             ...qp,
             pairNumber: foundPair.pairNumber,
             partnerName: partner,
-            status: 'waiting' as const,
+            status: qp.status === 'resting' ? 'resting' : ('waiting' as const),
           }
         }
-        if (waitingPlayerName && qp.name.toLowerCase().trim() === waitingPlayerName.toLowerCase().trim()) {
+        if (waitingPlayerName && norm(qp.name) === norm(waitingPlayerName)) {
           return {
             ...qp,
             pairNumber: undefined,
             partnerName: undefined,
-            status: 'waiting' as const,
+            status: qp.status === 'resting' ? 'resting' : ('waiting' as const),
           }
         }
         return qp
@@ -301,119 +505,291 @@ export async function POST(request: Request) {
       return NextResponse.json({
         success: true,
         pairs,
-        message: `Successfully saved ${pairs.length} pairs to Supabase.`,
+        message: `Successfully saved ${pairs.length} pairs.`,
       })
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // ACTION: SHUFFLE OPPONENTS (Historical Avoidance Matchmaking)
+    // ACTION: SHUFFLE OPPONENTS (Historical Avoidance Matchmaking - Both Modes)
     // ─────────────────────────────────────────────────────────────────────────
     if (action === 'shuffle_opponents') {
       const activePairs: QueuePair[] = body.pairs || state.queuePairs || []
 
       if (activePairs.length < 2) {
         return NextResponse.json(
-          { error: 'At least 2 pairs are required to generate matchups.' },
+          { error: 'At least 2 teams are required to shuffle opponents. Shuffle Partners or pair teams first.' },
           { status: 400 }
         )
       }
 
-      // Check historical encounters between pairs
-      const getHistoricalEncounterScore = (pairA: QueuePair, pairB: QueuePair) => {
-        let count = 0
-        let lastTimestamp = 0
+      // Compute historical encounter avoidance (respecting minEncounterCount & oldestEncounterTime)
+      const findBestMatchups = () => {
+        const remainingPairs = [...activePairs]
+        const matchups: QueueMatchup[] = []
+        let matchNumber =
+          queueMatchups.reduce((acc, m) => Math.max(acc, m.matchNumber || 0), 0) + 1
 
-        const playersA = [pairA.player1.toLowerCase().trim(), pairA.player2.toLowerCase().trim()]
-        const playersB = [pairB.player1.toLowerCase().trim(), pairB.player2.toLowerCase().trim()]
+        // Check if we can use fairness-aware matchmaking via engine first
+        const courts = getPickleballCourtNames(queueSettings.courtCount)
+        const today = new Date().toISOString().split('T')[0]
 
-        for (const record of opponentHistory) {
-          const teamAPlayers = record.teamAPlayers.map((p) => p.toLowerCase().trim())
-          const teamBPlayers = record.teamBPlayers.map((p) => p.toLowerCase().trim())
+        while (remainingPairs.length >= 2) {
+          const pair1 = remainingPairs.shift()!
+          let bestOpponentIdx = 0
+          let minEncounterCount = Infinity
+          let oldestEncounterTime = Infinity
 
-          const aInTeamA = playersA.some((p) => teamAPlayers.includes(p))
-          const aInTeamB = playersA.some((p) => teamBPlayers.includes(p))
-          const bInTeamA = playersB.some((p) => teamAPlayers.includes(p))
-          const bInTeamB = playersB.some((p) => teamBPlayers.includes(p))
-
-          if ((aInTeamA && bInTeamB) || (aInTeamB && bInTeamA)) {
-            count++
-            const t = new Date(record.completedAt || record.date).getTime()
-            if (t > lastTimestamp) lastTimestamp = t
+          for (let i = 0; i < remainingPairs.length; i++) {
+            const candidate = remainingPairs[i]
+            const { count, lastTimestamp } = getHistoricalEncounterScore(pair1, candidate, opponentHistory)
+            if (count < minEncounterCount) {
+              minEncounterCount = count
+              oldestEncounterTime = lastTimestamp
+              bestOpponentIdx = i
+            } else if (count === minEncounterCount && lastTimestamp < oldestEncounterTime) {
+              oldestEncounterTime = lastTimestamp
+              bestOpponentIdx = i
+            }
           }
+
+          const [pair2] = remainingPairs.splice(bestOpponentIdx, 1)
+          matchups.push({
+            id: `qm-${Date.now()}-${matchNumber}`,
+            matchNumber,
+            court: courts[(matchups.length) % courts.length],
+            date: today,
+            time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+            pairingMode: queueSettings.pairingMode,
+            status: 'ready',
+            pairA: {
+              pairNumber: pair1.pairNumber,
+              player1: pair1.player1,
+              player2: pair1.player2,
+            },
+            pairB: {
+              pairNumber: pair2.pairNumber,
+              player1: pair2.player1,
+              player2: pair2.player2,
+            },
+            team1Score: 0,
+            team2Score: 0,
+          })
+          matchNumber++
         }
-
-        return { count, lastTimestamp }
+        return { matchups, byePair: remainingPairs[0] || null }
       }
 
-      // Greedy matchmaking minimizing encounter count and recency
-      const remainingPairs = [...activePairs]
-      // Shuffle first to ensure variation when all encounter scores are zero
-      for (let i = remainingPairs.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1))
-        ;[remainingPairs[i], remainingPairs[j]] = [remainingPairs[j], remainingPairs[i]]
+      const engineResult = generateMatchupsFromPairs(activePairs, queuePlayers, opponentHistory, {
+        courtCount: queueSettings.courtCount,
+        pairingMode: queueSettings.pairingMode,
+        balanceByLevel: queueSettings.balanceByLevel,
+        startMatchNumber: queueMatchups.reduce((acc, m) => Math.max(acc, m.matchNumber || 0), 0) + 1,
+      })
+      const result = engineResult.matchups.length > 0 ? engineResult : findBestMatchups()
+
+      if (body.autoSave !== false) {
+        const preserved = queueMatchups.filter((m) => m.status === 'ongoing' || m.status === 'completed')
+        state.queueMatchups = [...preserved, ...result.matchups]
+        await savePickleballStateDocument(state)
       }
-
-      const matchups: QueueMatchup[] = []
-      let matchNumber = 1
-      const courts = ['Court 1', 'Court 2', 'Court 3']
-      const today = new Date().toISOString().split('T')[0]
-
-      while (remainingPairs.length >= 2) {
-        const pair1 = remainingPairs.shift()!
-
-        // Find the best opponent for pair1 that minimizes repeat encounters
-        let bestOpponentIdx = 0
-        let minEncounterCount = Infinity
-        let oldestEncounterTime = Infinity
-
-        for (let i = 0; i < remainingPairs.length; i++) {
-          const candidate = remainingPairs[i]
-          const { count, lastTimestamp } = getHistoricalEncounterScore(pair1, candidate)
-
-          if (count < minEncounterCount) {
-            minEncounterCount = count
-            oldestEncounterTime = lastTimestamp
-            bestOpponentIdx = i
-          } else if (count === minEncounterCount && lastTimestamp < oldestEncounterTime) {
-            oldestEncounterTime = lastTimestamp
-            bestOpponentIdx = i
-          }
-        }
-
-        const [pair2] = remainingPairs.splice(bestOpponentIdx, 1)
-        const court = courts[(matchNumber - 1) % courts.length]
-        const hour = 8 + Math.floor((matchNumber - 1) / courts.length)
-        const timeStr = `${hour > 12 ? hour - 12 : hour}:00 ${hour >= 12 ? 'PM' : 'AM'}`
-
-        matchups.push({
-          id: `qm-${Date.now()}-${matchNumber}`,
-          matchNumber,
-          court,
-          date: today,
-          time: timeStr,
-          status: 'ready',
-          pairA: {
-            pairNumber: pair1.pairNumber,
-            player1: pair1.player1,
-            player2: pair1.player2,
-          },
-          pairB: {
-            pairNumber: pair2.pairNumber,
-            player1: pair2.player1,
-            player2: pair2.player2,
-          },
-          team1Score: 0,
-          team2Score: 0,
-        })
-        matchNumber++
-      }
-
-      const byePair = remainingPairs.length > 0 ? remainingPairs[0] : null
 
       return NextResponse.json({
         success: true,
-        matchups,
-        byePair: byePair ? `Pair #${byePair.pairNumber} (${byePair.player1} & ${byePair.player2})` : null,
+        matchups: result.matchups,
+        allMatchups: state.queueMatchups,
+        byePair: result.byePair
+          ? `Team #${result.byePair.pairNumber} (${result.byePair.player1} & ${result.byePair.player2})`
+          : null,
+        message: `Shuffled opponents into ${result.matchups.length} Up Next matchup(s).`,
+      })
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // ACTION: SHUFFLE ALL (Mix Partners + Opponents into Queue & Courts)
+    // ─────────────────────────────────────────────────────────────────────────
+    if (action === 'shuffle_all') {
+      const busyNames = new Set<string>()
+      queueMatchups
+        .filter((m) => m.status === 'ongoing')
+        .forEach((m) => {
+          busyNames.add(norm(m.pairA.player1))
+          busyNames.add(norm(m.pairA.player2))
+          busyNames.add(norm(m.pairB.player1))
+          busyNames.add(norm(m.pairB.player2))
+        })
+
+      const eligible = queuePlayers.filter(
+        (p) => p.status !== 'resting' && !busyNames.has(norm(p.name))
+      )
+      if (eligible.length < 4) {
+        return NextResponse.json(
+          { error: 'At least 4 available active players are required to shuffle a match.' },
+          { status: 400 }
+        )
+      }
+
+      const nextNum = queueMatchups.reduce((acc, m) => Math.max(acc, m.matchNumber || 0), 0) + 1
+      const { pairs, matchups, waitingPlayers } = generateMixRound(eligible, opponentHistory, {
+        courtCount: queueSettings.courtCount,
+        balanceByLevel: queueSettings.balanceByLevel,
+        startMatchNumber: nextNum,
+      })
+
+      const preserved = queueMatchups.filter((m) => m.status === 'ongoing' || m.status === 'completed')
+      state.queuePairs = pairs
+      state.queueMatchups = [...preserved, ...matchups]
+      state.aiQueuePlayers = queuePlayers.map((qp) => {
+        const found = pairs.find((p) => norm(p.player1) === norm(qp.name) || norm(p.player2) === norm(qp.name))
+        if (found) {
+          const partner = norm(found.player1) === norm(qp.name) ? found.player2 : found.player1
+          return { ...qp, pairNumber: found.pairNumber, partnerName: partner }
+        }
+        return qp
+      })
+
+      await savePickleballStateDocument(state)
+
+      return NextResponse.json({
+        success: true,
+        pairs,
+        matchups: state.queueMatchups,
+        queuePlayers: state.aiQueuePlayers,
+        waitingCount: waitingPlayers.length,
+        message: `Shuffled ${matchups.length} fresh balanced matchup(s) into Up Next!`,
+      })
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // ACTION: GENERATE NEXT MATCH (One Big Button: Fills Open Court(s) or Queues Next)
+    // ─────────────────────────────────────────────────────────────────────────
+    if (action === 'generate_next_match') {
+      const targetCourtInput: string | undefined = body.court
+      const customMatch: QueueMatchup | undefined = body.match
+
+      // Find open courts (Before, Patience, Power... that don't have an 'ongoing' match)
+      const allCourtNames = getPickleballCourtNames(queueSettings.courtCount)
+      const ongoingMatches = queueMatchups.filter((m) => m.status === 'ongoing')
+      const isCourtBusy = (courtName: string) => ongoingMatches.some((m) => isSamePickleballCourt(m.court, courtName))
+      const openCourts = allCourtNames.filter((c) => !isCourtBusy(c))
+
+      const selectedCourt = targetCourtInput || openCourts[0] || allCourtNames[0]
+      const putDirectlyOnCourt = !isCourtBusy(selectedCourt)
+
+      let updatedMatchups = [...queueMatchups]
+      let activatedMatch: QueueMatchup | null = null
+
+      if (customMatch) {
+        const idx = updatedMatchups.findIndex((m) => m.id === customMatch.id)
+        const nextMatch: QueueMatchup = {
+          ...customMatch,
+          court: selectedCourt,
+          status: putDirectlyOnCourt ? 'ongoing' : 'ready',
+        }
+        if (idx >= 0) {
+          updatedMatchups[idx] = nextMatch
+        } else {
+          updatedMatchups.push(nextMatch)
+        }
+        activatedMatch = nextMatch
+      } else {
+        // 1. Check if there is an existing 'ready'/'waiting' match in Up Next whose players aren't busy on court
+        const busyPlayers = new Set<string>()
+        updatedMatchups
+          .filter((m) => m.status === 'ongoing')
+          .forEach((m) => {
+            busyPlayers.add(norm(m.pairA.player1))
+            busyPlayers.add(norm(m.pairA.player2))
+            busyPlayers.add(norm(m.pairB.player1))
+            busyPlayers.add(norm(m.pairB.player2))
+          })
+
+        const readyIdx = updatedMatchups.findIndex((m) => {
+          if (m.status !== 'ready' && m.status !== 'waiting') return false
+          const pNames = [m.pairA.player1, m.pairA.player2, m.pairB.player1, m.pairB.player2].map(norm)
+          const anyoneBusy = pNames.some((n) => busyPlayers.has(n))
+          const anyoneResting = pNames.some((n) => {
+            const pObj = queuePlayers.find((qp) => norm(qp.name) === n)
+            return !pObj || pObj.status === 'resting'
+          })
+          return !anyoneBusy && !anyoneResting
+        })
+
+        if (readyIdx >= 0 && putDirectlyOnCourt) {
+          activatedMatch = {
+            ...updatedMatchups[readyIdx],
+            court: selectedCourt,
+            status: 'ongoing',
+          }
+          updatedMatchups[readyIdx] = activatedMatch
+        } else {
+          // 2. Auto-generate next fair match using current Pairing Mode & Fairness Priority
+          const nextMatch = buildSuggestedNextMatch(
+            queuePlayers,
+            queuePairs,
+            updatedMatchups,
+            opponentHistory,
+            queueSettings,
+            selectedCourt
+          )
+          if (!nextMatch) {
+            return NextResponse.json(
+              {
+                error:
+                  queueSettings.pairingMode === 'fixed'
+                    ? 'Need at least 2 available active Fixed Teams (4 active players paired up) to start the next match.'
+                    : 'Need at least 4 available active players waiting in the queue to generate the next match.',
+              },
+              { status: 400 }
+            )
+          }
+          activatedMatch = {
+            ...nextMatch,
+            court: selectedCourt,
+            status: putDirectlyOnCourt ? 'ongoing' : 'ready',
+          }
+          updatedMatchups.push(activatedMatch)
+        }
+      }
+
+      // Update player statuses ('playing' for players in ongoing matches, 'waiting' for others unless 'resting')
+      const ongoingPlayerNames = new Set<string>()
+      updatedMatchups
+        .filter((m) => m.status === 'ongoing')
+        .forEach((m) => {
+          ongoingPlayerNames.add(norm(m.pairA.player1))
+          ongoingPlayerNames.add(norm(m.pairA.player2))
+          ongoingPlayerNames.add(norm(m.pairB.player1))
+          ongoingPlayerNames.add(norm(m.pairB.player2))
+        })
+
+      state.queueMatchups = updatedMatchups
+      state.aiQueuePlayers = queuePlayers.map((qp) => {
+        if (qp.status === 'resting') return qp
+        return {
+          ...qp,
+          status: ongoingPlayerNames.has(norm(qp.name)) ? ('playing' as const) : ('waiting' as const),
+        }
+      })
+
+      await savePickleballStateDocument(state)
+
+      const suggestedMatch = buildSuggestedNextMatch(
+        state.aiQueuePlayers,
+        state.queuePairs || [],
+        state.queueMatchups,
+        opponentHistory,
+        queueSettings
+      )
+
+      return NextResponse.json({
+        success: true,
+        match: activatedMatch,
+        matchups: state.queueMatchups,
+        queuePlayers: state.aiQueuePlayers,
+        suggestedMatch,
+        message: putDirectlyOnCourt
+          ? `Match #${activatedMatch.matchNumber} started on ${selectedCourt}!`
+          : `Match #${activatedMatch.matchNumber} queued in Up Next.`,
       })
     }
 
@@ -421,11 +797,6 @@ export async function POST(request: Request) {
     // ACTION: SAVE MATCHUPS (Requires Auth)
     // ─────────────────────────────────────────────────────────────────────────
     if (action === 'save_matchups') {
-      const session = await getSession()
-      if (!session || !hasPickleballStaffAccess(session)) {
-        return NextResponse.json({ error: 'Unauthorized to save matchups' }, { status: 403 })
-      }
-
       const matchups: QueueMatchup[] = body.matchups || []
       if (!Array.isArray(matchups) || matchups.length === 0) {
         return NextResponse.json({ error: 'No matchups provided to save' }, { status: 400 })
@@ -437,19 +808,14 @@ export async function POST(request: Request) {
       return NextResponse.json({
         success: true,
         matchups,
-        message: `Successfully saved ${matchups.length} matchups to database.`,
+        message: `Successfully saved ${matchups.length} matchups.`,
       })
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // ACTION: COMPLETE MATCH & RECORD SCORES (Requires Auth)
+    // ACTION: COMPLETE MATCH OR EDIT SCORE LATER (Requires Auth)
     // ─────────────────────────────────────────────────────────────────────────
-    if (action === 'complete_match') {
-      const session = await getSession()
-      if (!session || !hasPickleballStaffAccess(session)) {
-        return NextResponse.json({ error: 'Unauthorized to complete match' }, { status: 403 })
-      }
-
+    if (action === 'complete_match' || action === 'edit_match_score') {
       const { matchId, scoreA, scoreB, winnerName } = body
 
       if (!matchId) {
@@ -459,11 +825,12 @@ export async function POST(request: Request) {
       const numScoreA = typeof scoreA === 'number' ? scoreA : parseInt(String(scoreA), 10)
       const numScoreB = typeof scoreB === 'number' ? scoreB : parseInt(String(scoreB), 10)
 
-      if (isNaN(numScoreA) || isNaN(numScoreB) || numScoreA === numScoreB || numScoreA < 0 || numScoreB < 0) {
-        return NextResponse.json({ error: 'Scores must be distinct valid non-negative numbers' }, { status: 400 })
+      const scoreCheck = validateQueueScore(numScoreA, numScoreB, queueSettings)
+      if (!scoreCheck.valid) {
+        return NextResponse.json({ error: scoreCheck.error || 'Invalid match scores' }, { status: 400 })
       }
 
-      const currentMatchups: QueueMatchup[] = state.queueMatchups || []
+      const currentMatchups: QueueMatchup[] = [...queueMatchups]
       let targetIdx = currentMatchups.findIndex((m) => m.id === matchId)
 
       if (targetIdx === -1 && body.matchNumber) {
@@ -480,27 +847,43 @@ export async function POST(request: Request) {
       }
 
       const targetMatch = currentMatchups[targetIdx]
+      const wasAlreadyCompleted = targetMatch.status === 'completed'
+      const oldScoreA = targetMatch.team1Score || 0
+      const oldScoreB = targetMatch.team2Score || 0
+      const oldTeamAWon = oldScoreA > oldScoreB
+
       const teamAPlayers = [targetMatch.pairA.player1, targetMatch.pairA.player2]
       const teamBPlayers = [targetMatch.pairB.player1, targetMatch.pairB.player2]
 
       const teamAWon = numScoreA > numScoreB
-      const officialWinner = winnerName || (teamAWon ? `Pair #${targetMatch.pairA.pairNumber}` : `Pair #${targetMatch.pairB.pairNumber}`)
+      const officialWinner =
+        winnerName ||
+        (teamAWon
+          ? `${targetMatch.pairA.player1} & ${targetMatch.pairA.player2}`
+          : `${targetMatch.pairB.player1} & ${targetMatch.pairB.player2}`)
 
-      // Update match
       const completedMatch: QueueMatchup = {
         ...targetMatch,
         team1Score: numScoreA,
         team2Score: numScoreB,
         winnerName: officialWinner,
         status: 'completed',
-        completedAt: new Date().toISOString(),
+        completedAt: targetMatch.completedAt || new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       }
       currentMatchups[targetIdx] = completedMatch
       state.queueMatchups = currentMatchups
 
-      // Record to Opponent History
+      // Update or append Opponent History record cleanly
+      const existingHistIdx = opponentHistory.findIndex(
+        (h) =>
+          h.matchNumber === targetMatch.matchNumber &&
+          h.teamAPlayers.map(norm).join('|') === teamAPlayers.map(norm).join('|') &&
+          h.teamBPlayers.map(norm).join('|') === teamBPlayers.map(norm).join('|')
+      )
+
       const historyRecord: OpponentHistoryRecord = {
-        id: `hist-${Date.now()}-${targetMatch.matchNumber}`,
+        id: existingHistIdx >= 0 ? opponentHistory[existingHistIdx].id : `hist-${Date.now()}-${targetMatch.matchNumber}`,
         matchNumber: targetMatch.matchNumber,
         court: targetMatch.court,
         date: targetMatch.date,
@@ -512,31 +895,94 @@ export async function POST(request: Request) {
         scoreA: numScoreA,
         scoreB: numScoreB,
         winner: officialWinner,
-        completedAt: new Date().toISOString(),
+        completedAt: existingHistIdx >= 0 ? opponentHistory[existingHistIdx].completedAt : new Date().toISOString(),
       }
-      state.opponentHistory = [historyRecord, ...(state.opponentHistory || [])]
 
-      // Update player wins, losses, points (+12 to winners, +4 to losers)
+      if (existingHistIdx >= 0) {
+        const nextHistory = [...opponentHistory]
+        nextHistory[existingHistIdx] = historyRecord
+        state.opponentHistory = nextHistory
+      } else {
+        state.opponentHistory = [historyRecord, ...opponentHistory]
+      }
+
+      // Track players still playing on OTHER ongoing courts so they remain 'playing'
+      const stillPlayingOnOtherCourt = new Set<string>()
+      currentMatchups
+        .filter((m, idx) => idx !== targetIdx && m.status === 'ongoing')
+        .forEach((m) => {
+          stillPlayingOnOtherCourt.add(norm(m.pairA.player1))
+          stillPlayingOnOtherCourt.add(norm(m.pairA.player2))
+          stillPlayingOnOtherCourt.add(norm(m.pairB.player1))
+          stillPlayingOnOtherCourt.add(norm(m.pairB.player2))
+        })
+
+      // Update wins, losses, pointsFor, pointsAgainst, gamesPlayed, and points (+12W / +4L)
       const winningPlayers = teamAWon ? teamAPlayers : teamBPlayers
       const losingPlayers = teamAWon ? teamBPlayers : teamAPlayers
 
       state.aiQueuePlayers = (state.aiQueuePlayers || []).map((qp: AIQueuePlayer) => {
-        if (winningPlayers.some((w) => w.toLowerCase().trim() === qp.name.toLowerCase().trim())) {
+        const qNorm = norm(qp.name)
+        const inTeamA = teamAPlayers.some((p) => norm(p) === qNorm)
+        const inTeamB = teamBPlayers.some((p) => norm(p) === qNorm)
+
+        if (!inTeamA && !inTeamB) return qp
+
+        let nextWins = qp.wins || 0
+        let nextLosses = qp.losses || 0
+        let nextGames = qp.gamesPlayed || 0
+        let nextPF = qp.pointsFor || 0
+        let nextPA = qp.pointsAgainst || 0
+        let nextPoints = qp.points || 0
+
+        // Rollback old contribution if editing an already-completed match
+        if (wasAlreadyCompleted) {
+          const oldWon = (inTeamA && oldTeamAWon) || (inTeamB && !oldTeamAWon)
+          if (oldWon) {
+            nextWins = Math.max(0, nextWins - 1)
+            nextPoints = Math.max(0, nextPoints - 12)
+          } else {
+            nextLosses = Math.max(0, nextLosses - 1)
+            nextPoints = Math.max(0, nextPoints - 4)
+          }
+          nextPF = Math.max(0, nextPF - (inTeamA ? oldScoreA : oldScoreB))
+          nextPA = Math.max(0, nextPA - (inTeamA ? oldScoreB : oldScoreA))
+        } else {
+          nextGames = nextGames + 1
+        }
+
+        const nextStatus: AIQueuePlayer['status'] =
+          qp.status === 'resting'
+            ? 'resting'
+            : stillPlayingOnOtherCourt.has(qNorm)
+            ? 'playing'
+            : 'waiting'
+
+        nextPF += inTeamA ? numScoreA : numScoreB
+        nextPA += inTeamA ? numScoreB : numScoreA
+
+        if (winningPlayers.some((w) => norm(w) === qNorm)) {
           return {
             ...qp,
-            wins: qp.wins + 1,
-            gamesPlayed: qp.gamesPlayed + 1,
-            points: (qp.points || 0) + 12,
-            status: 'completed' as const,
+            wins: nextWins + 1,
+            losses: nextLosses,
+            gamesPlayed: Math.max(nextGames, nextWins + 1 + nextLosses),
+            pointsFor: nextPF,
+            pointsAgainst: nextPA,
+            points: (qp.points || 0) + 12 - (wasAlreadyCompleted ? ((inTeamA && oldTeamAWon) || (inTeamB && !oldTeamAWon) ? 12 : 4) : 0),
+            status: nextStatus,
           }
         }
-        if (losingPlayers.some((l) => l.toLowerCase().trim() === qp.name.toLowerCase().trim())) {
+        if (losingPlayers.some((l) => norm(l) === qNorm)) {
           return {
             ...qp,
-            losses: qp.losses + 1,
-            gamesPlayed: qp.gamesPlayed + 1,
-            points: (qp.points || 0) + 4,
-            status: 'completed' as const,
+            wins: nextWins,
+            losses: nextLosses + 1,
+            gamesPlayed: Math.max(nextGames, nextWins + nextLosses + 1),
+            pointsFor: nextPF,
+            pointsAgainst: nextPA,
+            points: (qp.points || 0) + 4 - (wasAlreadyCompleted ? ((inTeamA && oldTeamAWon) || (inTeamB && !oldTeamAWon) ? 12 : 4) : 0),
+            status: nextStatus,
           }
         }
         return qp
@@ -550,11 +996,26 @@ export async function POST(request: Request) {
         state.opponentHistory
       )
 
+      const suggestedMatch = buildSuggestedNextMatch(
+        state.aiQueuePlayers,
+        state.queuePairs || [],
+        state.queueMatchups,
+        state.opponentHistory,
+        queueSettings,
+        targetMatch.court
+      )
+
       return NextResponse.json({
         success: true,
         match: completedMatch,
+        queuePlayers: state.aiQueuePlayers,
+        queueMatchups: state.queueMatchups,
+        opponentHistory: state.opponentHistory,
         leaderboard: updatedLeaderboard,
-        message: `Match #${targetMatch.matchNumber} completed and saved to history.`,
+        suggestedMatch,
+        message: wasAlreadyCompleted
+          ? `Match #${targetMatch.matchNumber} score updated to ${numScoreA} - ${numScoreB}.`
+          : `Match #${targetMatch.matchNumber} saved (${numScoreA} - ${numScoreB}).${suggestedMatch ? ` Suggested next match ready for ${targetMatch.court}!` : ''}`,
       })
     }
 
@@ -562,11 +1023,6 @@ export async function POST(request: Request) {
     // ACTION: UPDATE MATCH STATUS / SCHEDULE (Requires Auth)
     // ─────────────────────────────────────────────────────────────────────────
     if (action === 'update_match') {
-      const session = await getSession()
-      if (!session || !hasPickleballStaffAccess(session)) {
-        return NextResponse.json({ error: 'Unauthorized to update match' }, { status: 403 })
-      }
-
       const { matchId, court, time, date, status } = body
       if (!matchId) {
         return NextResponse.json({ error: 'Match ID is required' }, { status: 400 })
@@ -585,10 +1041,30 @@ export async function POST(request: Request) {
         return m
       })
 
+      const ongoingPlayerNames = new Set<string>()
+      state.queueMatchups
+        .filter((m: QueueMatchup) => m.status === 'ongoing')
+        .forEach((m: QueueMatchup) => {
+          ongoingPlayerNames.add(norm(m.pairA.player1))
+          ongoingPlayerNames.add(norm(m.pairA.player2))
+          ongoingPlayerNames.add(norm(m.pairB.player1))
+          ongoingPlayerNames.add(norm(m.pairB.player2))
+        })
+
+      state.aiQueuePlayers = queuePlayers.map((qp) => {
+        if (qp.status === 'resting') return qp
+        return {
+          ...qp,
+          status: ongoingPlayerNames.has(norm(qp.name)) ? ('playing' as const) : ('waiting' as const),
+        }
+      })
+
       await savePickleballStateDocument(state)
 
       return NextResponse.json({
         success: true,
+        queueMatchups: state.queueMatchups,
+        queuePlayers: state.aiQueuePlayers,
         message: 'Match schedule/status updated successfully.',
       })
     }

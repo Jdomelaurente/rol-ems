@@ -389,6 +389,21 @@ async function executeLocalFallback(model: string, method: string, args: any[]):
     return params?.data || {}
   }
 
+  if (
+    model === 'pickleballTournamentCategory' ||
+    model === 'pickleballTournamentDivision' ||
+    model === 'pickleballTournamentPair' ||
+    model === 'pickleballTournamentBracketBox' ||
+    model === 'pickleballTournamentBracketSlot' ||
+    model === 'pickleballTournamentMatchResult' ||
+    model === 'pickleballTournamentAuditLog'
+  ) {
+    if (method === 'findMany') return []
+    if (method === 'findUnique') return null
+    if (method === 'deleteMany' || method === 'updateMany') return { count: 0 }
+    return params?.data || {}
+  }
+
   if (method === 'deleteMany' || method === 'delete') {
     return { count: 0 }
   }

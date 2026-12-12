@@ -343,9 +343,9 @@ CREATE POLICY "Staff Full Access PickleballState" ON "PickleballState" FOR ALL U
 
 INSERT INTO "PickleballCourt" ("id", "name", "courtNumber", "surface", "hasLights", "status", "hourlyRate")
 VALUES
-  ('court-1', 'Court 1 (Before)', 1, 'Pro-Cushion Acrylic', true, 'available', 300),
-  ('court-2', 'Court 2 (Patience)', 2, 'Pro-Cushion Acrylic', true, 'available', 300),
-  ('court-3', 'Court 3 (Power)', 3, 'Pro-Cushion Acrylic', true, 'available', 300)
+  ('court-1', 'Before', 1, 'Pro-Cushion Acrylic', true, 'available', 300),
+  ('court-2', 'Patience', 2, 'Pro-Cushion Acrylic', true, 'available', 300),
+  ('court-3', 'Power', 3, 'Pro-Cushion Acrylic', true, 'available', 300)
 ON CONFLICT ("id") DO NOTHING;
 
 -- ============================================================================
@@ -425,8 +425,374 @@ CREATE POLICY "Allow staff to read valid IDs"
 ON storage.objects FOR SELECT
 USING (bucket_id = 'valid-ids' AND auth.role() = 'authenticated');
 
--- Allow staff to delete valid IDs if record purged
-CREATE POLICY "Allow staff to delete valid IDs"
-ON storage.objects FOR DELETE
-USING (bucket_id = 'valid-ids' AND auth.role() = 'authenticated');
+-- ============================================================================
+-- 16. Normalized Tournament Engine Tables (Categories, Divisions, Fixed Pairs,
+--     Bracket Boxes, Match Results & Audit Logs) + Strict RLS Policies
+-- ============================================================================
+
+ALTER TABLE "PickleballTournament"
+  ADD COLUMN IF NOT EXISTS "divisionMode" VARCHAR(30) NOT NULL DEFAULT 'manual',
+  ADD COLUMN IF NOT EXISTS "pointsToWin" INTEGER NOT NULL DEFAULT 11,
+  ADD COLUMN IF NOT EXISTS "winByTwo" BOOLEAN NOT NULL DEFAULT TRUE,
+  ADD COLUMN IF NOT EXISTS "allowTies" BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS "qualifiersPerBracket" INTEGER NOT NULL DEFAULT 2,
+  ADD COLUMN IF NOT EXISTS "maxPairsPerBracket" INTEGER NOT NULL DEFAULT 4;
+
+CREATE TABLE IF NOT EXISTS "PickleballTournamentCategory" (
+  "id" VARCHAR(64) PRIMARY KEY,
+  "tournamentId" VARCHAR(64) NOT NULL REFERENCES "PickleballTournament"("id") ON DELETE CASCADE,
+  "name" VARCHAR(50) NOT NULL, -- 'Beginner' | 'Novice' | 'Intermediate'
+  "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE ("tournamentId", "name")
+);
+
+CREATE TABLE IF NOT EXISTS "PickleballTournamentDivision" (
+  "id" VARCHAR(64) PRIMARY KEY,
+  "tournamentId" VARCHAR(64) NOT NULL REFERENCES "PickleballTournament"("id") ON DELETE CASCADE,
+  "categoryId" VARCHAR(64) REFERENCES "PickleballTournamentCategory"("id") ON DELETE SET NULL,
+  "categoryName" VARCHAR(50) NOT NULL,
+  "divisionLevel" VARCHAR(20) NOT NULL, -- 'Low' | 'High'
+  "divisionKey" VARCHAR(64) NOT NULL,   -- 'Low Beginner' | 'High Beginner' | etc.
+  "assignmentMode" VARCHAR(20) NOT NULL DEFAULT 'manual',
+  "isLocked" BOOLEAN NOT NULL DEFAULT FALSE,
+  "maxPairsPerBracket" INTEGER NOT NULL DEFAULT 4,
+  "qualifiersCount" INTEGER NOT NULL DEFAULT 2,
+  "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE ("tournamentId", "divisionKey")
+);
+
+CREATE TABLE IF NOT EXISTS "PickleballTournamentPair" (
+  "id" VARCHAR(64) PRIMARY KEY,
+  "tournamentId" VARCHAR(64) NOT NULL REFERENCES "PickleballTournament"("id") ON DELETE CASCADE,
+  "pairName" VARCHAR(255),
+  "player1" VARCHAR(255) NOT NULL,
+  "player2" VARCHAR(255) NOT NULL,
+  "extraPlayers" JSONB,
+  "category" VARCHAR(50) NOT NULL DEFAULT 'Beginner',
+  "division" VARCHAR(20),
+  "divisionKey" VARCHAR(64),
+  "divisionSource" VARCHAR(20) NOT NULL DEFAULT 'manual',
+  "divisionLocked" BOOLEAN NOT NULL DEFAULT FALSE,
+  "bracketBoxId" VARCHAR(64),
+  "bracketLabel" VARCHAR(10),
+  "seed" INTEGER,
+  "status" VARCHAR(30) NOT NULL DEFAULT 'active',
+  "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE ("tournamentId", "player1", "player2")
+);
+
+CREATE INDEX IF NOT EXISTS "idx_pb_tpair_div" ON "PickleballTournamentPair"("tournamentId", "divisionKey");
+CREATE INDEX IF NOT EXISTS "idx_pb_tpair_box" ON "PickleballTournamentPair"("bracketBoxId");
+
+CREATE TABLE IF NOT EXISTS "PickleballTournamentBracketBox" (
+  "id" VARCHAR(64) PRIMARY KEY,
+  "tournamentId" VARCHAR(64) NOT NULL REFERENCES "PickleballTournament"("id") ON DELETE CASCADE,
+  "divisionKey" VARCHAR(64) NOT NULL,
+  "label" VARCHAR(10) NOT NULL,
+  "name" VARCHAR(100) NOT NULL,
+  "pairIds" JSONB,
+  "maxPairs" INTEGER NOT NULL DEFAULT 4,
+  "qualifiersCount" INTEGER NOT NULL DEFAULT 2,
+  "locked" BOOLEAN NOT NULL DEFAULT FALSE,
+  "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE ("tournamentId", "divisionKey", "label")
+);
+
+CREATE INDEX IF NOT EXISTS "idx_pb_tbox_div" ON "PickleballTournamentBracketBox"("tournamentId", "divisionKey");
+
+ALTER TABLE "PickleballMatch"
+  ADD COLUMN IF NOT EXISTS "stage" VARCHAR(30) NOT NULL DEFAULT 'knockout',
+  ADD COLUMN IF NOT EXISTS "divisionKey" VARCHAR(64),
+  ADD COLUMN IF NOT EXISTS "bracketBoxId" VARCHAR(64),
+  ADD COLUMN IF NOT EXISTS "bracketLabel" VARCHAR(10),
+  ADD COLUMN IF NOT EXISTS "matchNumber" INTEGER,
+  ADD COLUMN IF NOT EXISTS "pair1Id" VARCHAR(64),
+  ADD COLUMN IF NOT EXISTS "pair2Id" VARCHAR(64),
+  ADD COLUMN IF NOT EXISTS "winnerPairId" VARCHAR(64),
+  ADD COLUMN IF NOT EXISTS "isBye" BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS "nextMatchSlot" INTEGER,
+  ADD COLUMN IF NOT EXISTS "scoreUpdatedBy" VARCHAR(100),
+  ADD COLUMN IF NOT EXISTS "scoreUpdatedAt" TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS "confirmedBy" VARCHAR(100),
+  ADD COLUMN IF NOT EXISTS "confirmedAt" TIMESTAMPTZ;
+
+CREATE INDEX IF NOT EXISTS "idx_pb_match_box" ON "PickleballMatch"("bracketBoxId");
+
+CREATE TABLE IF NOT EXISTS "PickleballTournamentMatchResult" (
+  "id" VARCHAR(64) PRIMARY KEY,
+  "matchId" VARCHAR(64) UNIQUE NOT NULL,
+  "tournamentId" VARCHAR(64) NOT NULL,
+  "bracketBoxId" VARCHAR(64),
+  "pair1Id" VARCHAR(64),
+  "pair2Id" VARCHAR(64),
+  "score1" INTEGER NOT NULL,
+  "score2" INTEGER NOT NULL,
+  "winnerPairId" VARCHAR(64),
+  "winnerName" VARCHAR(255),
+  "recordedBy" VARCHAR(100) NOT NULL,
+  "confirmedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS "PickleballTournamentAuditLog" (
+  "id" VARCHAR(64) PRIMARY KEY,
+  "tournamentId" VARCHAR(64) NOT NULL REFERENCES "PickleballTournament"("id") ON DELETE CASCADE,
+  "action" VARCHAR(100) NOT NULL,
+  "actorUsername" VARCHAR(100) NOT NULL,
+  "details" TEXT NOT NULL,
+  "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS "idx_pb_audit_tourn" ON "PickleballTournamentAuditLog"("tournamentId", "createdAt" DESC);
+
+ALTER TABLE "PickleballTournamentCategory" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "PickleballTournamentDivision" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "PickleballTournamentPair" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "PickleballTournamentBracketBox" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "PickleballTournamentMatchResult" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "PickleballTournamentAuditLog" ENABLE ROW LEVEL SECURITY;
+
+-- Public Read-Only Policies (Published Tournament Data)
+CREATE POLICY "Public Read TournamentCategories" ON "PickleballTournamentCategory" FOR SELECT USING (true);
+CREATE POLICY "Public Read TournamentDivisions" ON "PickleballTournamentDivision" FOR SELECT USING (true);
+CREATE POLICY "Public Read TournamentPairs" ON "PickleballTournamentPair" FOR SELECT USING (true);
+CREATE POLICY "Public Read TournamentBracketBoxes" ON "PickleballTournamentBracketBox" FOR SELECT USING (true);
+CREATE POLICY "Public Read TournamentMatchResults" ON "PickleballTournamentMatchResult" FOR SELECT USING (true);
+
+-- Admin-Only Write & Audit Policies (Strict Backend/Authenticated Admin)
+CREATE POLICY "Admin Full Access TournamentCategories" ON "PickleballTournamentCategory" FOR ALL USING (auth.role() = 'authenticated') WITH CHECK (auth.role() = 'authenticated');
+CREATE POLICY "Admin Full Access TournamentDivisions" ON "PickleballTournamentDivision" FOR ALL USING (auth.role() = 'authenticated') WITH CHECK (auth.role() = 'authenticated');
+CREATE POLICY "Admin Full Access TournamentPairs" ON "PickleballTournamentPair" FOR ALL USING (auth.role() = 'authenticated') WITH CHECK (auth.role() = 'authenticated');
+CREATE POLICY "Admin Full Access TournamentBracketBoxes" ON "PickleballTournamentBracketBox" FOR ALL USING (auth.role() = 'authenticated') WITH CHECK (auth.role() = 'authenticated');
+CREATE POLICY "Admin Full Access TournamentMatchResults" ON "PickleballTournamentMatchResult" FOR ALL USING (auth.role() = 'authenticated') WITH CHECK (auth.role() = 'authenticated');
+CREATE POLICY "Admin Full Access TournamentAuditLogs" ON "PickleballTournamentAuditLog" FOR ALL USING (auth.role() = 'authenticated') WITH CHECK (auth.role() = 'authenticated');
+
+-- ============================================================================
+-- 17. Admin-Configured Knockout Bracket Builder (Slots, Progression & Best-Of)
+-- ============================================================================
+
+ALTER TABLE "PickleballTournament"
+  ADD COLUMN IF NOT EXISTS "bestOf" INTEGER NOT NULL DEFAULT 1,
+  ADD COLUMN IF NOT EXISTS "includeThirdPlace" BOOLEAN NOT NULL DEFAULT FALSE;
+
+ALTER TABLE "PickleballMatch"
+  ADD COLUMN IF NOT EXISTS "position" INTEGER,
+  ADD COLUMN IF NOT EXISTS "homeSourceType" VARCHAR(30),
+  ADD COLUMN IF NOT EXISTS "homeSourceRef" VARCHAR(100),
+  ADD COLUMN IF NOT EXISTS "awaySourceType" VARCHAR(30),
+  ADD COLUMN IF NOT EXISTS "awaySourceRef" VARCHAR(100),
+  ADD COLUMN IF NOT EXISTS "setScores" JSONB,
+  ADD COLUMN IF NOT EXISTS "loserPairId" VARCHAR(64),
+  ADD COLUMN IF NOT EXISTS "loserName" VARCHAR(255),
+  ADD COLUMN IF NOT EXISTS "loserNextMatchId" VARCHAR(64),
+  ADD COLUMN IF NOT EXISTS "loserNextSlot" INTEGER;
+
+CREATE TABLE IF NOT EXISTS "PickleballTournamentBracketSlot" (
+  "id" VARCHAR(64) PRIMARY KEY,
+  "tournamentId" VARCHAR(64) NOT NULL REFERENCES "PickleballTournament"("id") ON DELETE CASCADE,
+  "divisionKey" VARCHAR(64) NOT NULL,
+  "slotCode" VARCHAR(20) NOT NULL,
+  "groupLabel" VARCHAR(10) NOT NULL,
+  "rank" INTEGER NOT NULL,
+  "pairId" VARCHAR(64),
+  "pairLabel" VARCHAR(255) NOT NULL,
+  "wins" INTEGER NOT NULL DEFAULT 0,
+  "losses" INTEGER NOT NULL DEFAULT 0,
+  "pointDiff" INTEGER NOT NULL DEFAULT 0,
+  "pointsScored" INTEGER NOT NULL DEFAULT 0,
+  "standingPoints" INTEGER NOT NULL DEFAULT 0,
+  "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE ("tournamentId", "divisionKey", "slotCode")
+);
+
+CREATE INDEX IF NOT EXISTS "idx_pb_tslot_div" ON "PickleballTournamentBracketSlot"("tournamentId", "divisionKey");
+ALTER TABLE "PickleballTournamentBracketSlot" ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public Read TournamentBracketSlots" ON "PickleballTournamentBracketSlot" FOR SELECT USING (true);
+CREATE POLICY "Admin Full Access TournamentBracketSlots" ON "PickleballTournamentBracketSlot" FOR ALL USING (auth.role() = 'authenticated') WITH CHECK (auth.role() = 'authenticated');
+
+-- ============================================================================
+-- MIGRATION: Simplified Pickleball Queue Session & Match Scoring Columns
+-- ============================================================================
+ALTER TABLE "PickleballPlayer"
+  ADD COLUMN IF NOT EXISTS "pointsFor" INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS "pointsAgainst" INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS "queueStatus" VARCHAR(30) NOT NULL DEFAULT 'waiting';
+
+CREATE TABLE IF NOT EXISTS "PickleballQueueSession" (
+  "id" VARCHAR(64) PRIMARY KEY DEFAULT 'active',
+  "pairingMode" VARCHAR(20) NOT NULL DEFAULT 'mix',
+  "courtCount" INTEGER NOT NULL DEFAULT 3,
+  "pointsToWin" INTEGER NOT NULL DEFAULT 11,
+  "winByTwo" BOOLEAN NOT NULL DEFAULT TRUE,
+  "balanceByLevel" BOOLEAN NOT NULL DEFAULT TRUE,
+  "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS "PickleballQueueMatch" (
+  "id" VARCHAR(64) PRIMARY KEY,
+  "matchNumber" INTEGER NOT NULL,
+  "court" VARCHAR(50) NOT NULL,
+  "pairingMode" VARCHAR(20) NOT NULL DEFAULT 'mix',
+  "team1Player1" VARCHAR(255) NOT NULL,
+  "team1Player2" VARCHAR(255) NOT NULL,
+  "team2Player1" VARCHAR(255) NOT NULL,
+  "team2Player2" VARCHAR(255) NOT NULL,
+  "team1Score" INTEGER NOT NULL DEFAULT 0,
+  "team2Score" INTEGER NOT NULL DEFAULT 0,
+  "winnerSide" VARCHAR(100),
+  "status" VARCHAR(30) NOT NULL DEFAULT 'ready',
+  "completedAt" TIMESTAMPTZ,
+  "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE "PickleballQueueSession" ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public Read QueueSession" ON "PickleballQueueSession" FOR SELECT USING (true);
+CREATE POLICY "Admin Full Access QueueSession" ON "PickleballQueueSession" FOR ALL USING (auth.role() = 'authenticated') WITH CHECK (auth.role() = 'authenticated');
+
+ALTER TABLE "PickleballQueueMatch" ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public Read QueueMatch" ON "PickleballQueueMatch" FOR SELECT USING (true);
+CREATE POLICY "Admin Full Access QueueMatch" ON "PickleballQueueMatch" FOR ALL USING (auth.role() = 'authenticated') WITH CHECK (auth.role() = 'authenticated');
+
+-- ============================================================================
+-- MIGRATION: Shop Products, Shop Orders, Store Settings & Rental Details
+-- ============================================================================
+ALTER TABLE "PickleballPaddle"
+  ADD COLUMN IF NOT EXISTS "hourlyRate" DOUBLE PRECISION NOT NULL DEFAULT 150,
+  ADD COLUMN IF NOT EXISTS "dailyRate" DOUBLE PRECISION NOT NULL DEFAULT 450,
+  ADD COLUMN IF NOT EXISTS "photoUrl" TEXT;
+
+ALTER TABLE "PickleballPaddleRental"
+  ADD COLUMN IF NOT EXISTS "customerEmail" VARCHAR(255),
+  ADD COLUMN IF NOT EXISTS "date" VARCHAR(20),
+  ADD COLUMN IF NOT EXISTS "startTime" VARCHAR(30),
+  ADD COLUMN IF NOT EXISTS "endTime" VARCHAR(30),
+  ADD COLUMN IF NOT EXISTS "rentalRateType" VARCHAR(20) DEFAULT 'session',
+  ADD COLUMN IF NOT EXISTS "depositAmount" DOUBLE PRECISION NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS "lateFee" DOUBLE PRECISION NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS "damageNotes" TEXT,
+  ADD COLUMN IF NOT EXISTS "notes" TEXT;
+
+CREATE TABLE IF NOT EXISTS "PickleballShopCategory" (
+  "id" VARCHAR(64) PRIMARY KEY,
+  "name" VARCHAR(120) NOT NULL,
+  "slug" VARCHAR(100) UNIQUE NOT NULL,
+  "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS "PickleballShopProduct" (
+  "id" VARCHAR(64) PRIMARY KEY,
+  "name" VARCHAR(255) NOT NULL,
+  "brand" VARCHAR(100) NOT NULL,
+  "category" VARCHAR(50) NOT NULL DEFAULT 'accessory',
+  "price" DOUBLE PRECISION NOT NULL DEFAULT 0,
+  "salePrice" DOUBLE PRECISION,
+  "stock" INTEGER NOT NULL DEFAULT 0,
+  "lowStockThreshold" INTEGER NOT NULL DEFAULT 5,
+  "description" TEXT,
+  "imageUrl" TEXT,
+  "photos" JSONB,
+  "variants" JSONB,
+  "badge" VARCHAR(50),
+  "status" VARCHAR(30) NOT NULL DEFAULT 'Active',
+  "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS "PickleballShopOrder" (
+  "id" VARCHAR(64) PRIMARY KEY,
+  "orderNumber" VARCHAR(64) UNIQUE NOT NULL,
+  "customerName" VARCHAR(255) NOT NULL,
+  "customerPhone" VARCHAR(100) NOT NULL,
+  "customerEmail" VARCHAR(255),
+  "notes" TEXT,
+  "items" JSONB NOT NULL,
+  "totalAmount" DOUBLE PRECISION NOT NULL DEFAULT 0,
+  "paymentMethod" VARCHAR(50) NOT NULL DEFAULT 'GCash',
+  "paymentStatus" VARCHAR(30) NOT NULL DEFAULT 'pending',
+  "status" VARCHAR(30) NOT NULL DEFAULT 'Pending',
+  "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS "PickleballStoreSettings" (
+  "id" VARCHAR(64) PRIMARY KEY DEFAULT 'default',
+  "businessHours" VARCHAR(255) NOT NULL DEFAULT '6:00 AM – 10:00 PM Daily',
+  "defaultHourlyRate" DOUBLE PRECISION NOT NULL DEFAULT 150,
+  "defaultDailyRate" DOUBLE PRECISION NOT NULL DEFAULT 450,
+  "depositAmount" DOUBLE PRECISION NOT NULL DEFAULT 500,
+  "contactPhone" VARCHAR(100) NOT NULL DEFAULT '+63 917 555 0142',
+  "contactEmail" VARCHAR(255) NOT NULL DEFAULT 'pickleball@rol-ems.ph',
+  "location" VARCHAR(255) NOT NULL DEFAULT 'ROL-EMS Resort & Sports Center, Davao City',
+  "paymentOptions" JSONB,
+  "rentalRules" TEXT,
+  "cancellationPolicy" TEXT,
+  "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE "PickleballShopCategory" ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public Read ShopCategory" ON "PickleballShopCategory" FOR SELECT USING (true);
+CREATE POLICY "Admin Full Access ShopCategory" ON "PickleballShopCategory" FOR ALL USING (auth.role() = 'authenticated') WITH CHECK (auth.role() = 'authenticated');
+
+ALTER TABLE "PickleballShopProduct" ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public Read ShopProduct" ON "PickleballShopProduct" FOR SELECT USING (true);
+CREATE POLICY "Admin Full Access ShopProduct" ON "PickleballShopProduct" FOR ALL USING (auth.role() = 'authenticated') WITH CHECK (auth.role() = 'authenticated');
+
+ALTER TABLE "PickleballStoreSettings" ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public Read StoreSettings" ON "PickleballStoreSettings" FOR SELECT USING (true);
+CREATE POLICY "Admin Full Access StoreSettings" ON "PickleballStoreSettings" FOR ALL USING (auth.role() = 'authenticated') WITH CHECK (auth.role() = 'authenticated');
+
+ALTER TABLE "PickleballShopOrder" ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Admin Full Access ShopOrder" ON "PickleballShopOrder" FOR ALL USING (auth.role() = 'authenticated') WITH CHECK (auth.role() = 'authenticated');
+
+-- Events & Highlights Tables
+CREATE TABLE IF NOT EXISTS "Event" (
+  "id" VARCHAR(64) PRIMARY KEY,
+  "title" VARCHAR(200) NOT NULL,
+  "type" VARCHAR(30) NOT NULL DEFAULT 'Event',
+  "date" VARCHAR(20) NOT NULL,
+  "endDate" VARCHAR(20),
+  "time" VARCHAR(60),
+  "location" VARCHAR(200),
+  "description" TEXT NOT NULL DEFAULT '',
+  "coverImageUrl" TEXT NOT NULL,
+  "status" VARCHAR(20) NOT NULL DEFAULT 'Draft',
+  "timelineOverride" VARCHAR(20) NOT NULL DEFAULT 'auto',
+  "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS "EventMedia" (
+  "id" VARCHAR(64) PRIMARY KEY,
+  "eventId" VARCHAR(64) NOT NULL REFERENCES "Event"("id") ON DELETE CASCADE,
+  "mediaType" VARCHAR(20) NOT NULL,
+  "url" TEXT NOT NULL,
+  "caption" VARCHAR(255),
+  "sortOrder" INTEGER NOT NULL DEFAULT 0,
+  "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS "Event_date_idx" ON "Event" ("date");
+CREATE INDEX IF NOT EXISTS "Event_status_idx" ON "Event" ("status");
+CREATE INDEX IF NOT EXISTS "EventMedia_eventId_idx" ON "EventMedia" ("eventId");
+
+ALTER TABLE "Event" ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public Read Published Event" ON "Event" FOR SELECT USING ("status" = 'Published');
+CREATE POLICY "Admin Full Access Event" ON "Event" FOR ALL USING (auth.role() = 'authenticated') WITH CHECK (auth.role() = 'authenticated');
+
+ALTER TABLE "EventMedia" ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public Read Published EventMedia" ON "EventMedia" FOR SELECT USING (
+  EXISTS (SELECT 1 FROM "Event" e WHERE e."id" = "eventId" AND e."status" = 'Published')
+);
+CREATE POLICY "Admin Full Access EventMedia" ON "EventMedia" FOR ALL USING (auth.role() = 'authenticated') WITH CHECK (auth.role() = 'authenticated');
+
+
+
+
+
 

@@ -74,9 +74,19 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next()
   }
 
+  // Block ordinary users from direct URL access to Roulette; Admins go to /admin/roulette
+  if (pathname === '/pickleball/roulette' || pathname.startsWith('/pickleball/roulette/')) {
+    const sessionCookie = request.cookies.get(SESSION_COOKIE)?.value
+    const session = sessionCookie ? await verifySessionToken(sessionCookie) : null
+    if (session && hasPickleballStaffAccess(session)) {
+      return NextResponse.redirect(new URL('/admin/roulette', request.url))
+    }
+    return NextResponse.redirect(new URL('/pickleball/tournaments', request.url))
+  }
+
   return NextResponse.next()
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/api/admin/:path*'],
+  matcher: ['/admin/:path*', '/api/admin/:path*', '/pickleball/roulette', '/pickleball/roulette/:path*'],
 }

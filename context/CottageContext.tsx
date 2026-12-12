@@ -35,7 +35,7 @@ export const CottageProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const parsed = await res.json()
       setCatalog(sanitizeCatalog(parsed))
     } catch (e) {
-      console.error('Failed to load cottage catalog', e)
+      console.warn('Cottage catalog sync notice:', e)
     } finally {
       setLoaded(true)
     }

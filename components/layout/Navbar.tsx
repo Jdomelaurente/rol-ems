@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useState, useRef, useEffect } from 'react'
 import {
   Menu, X, Trophy, CalendarCheck, Users, ShoppingBag,
-  GraduationCap, Dices, ChevronDown, ListOrdered, Users2, Swords, ChevronRight, Disc
+  GraduationCap, ChevronDown, ListOrdered, Users2, Swords, ChevronRight, Disc, Calendar
 } from 'lucide-react'
 
 export const tournamentSubLinks = [
@@ -101,11 +101,10 @@ export default function Navbar() {
           {/* Courts */}
           <Link
             href="/pickleball/booking"
-            className={`flex items-center gap-1.5 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition ${
-              isActive('/pickleball/booking')
-                ? 'border-b-2 border-[#1E5336] text-[#1E5336]'
-                : 'text-[#6B756B] hover:text-[#1E5336]'
-            }`}
+            className={`flex items-center gap-1.5 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition ${isActive('/pickleball/booking')
+              ? 'border-b-2 border-[#1E5336] text-[#1E5336]'
+              : 'text-[#6B756B] hover:text-[#1E5336]'
+              }`}
           >
             <CalendarCheck size={14} />
             Courts
@@ -121,11 +120,10 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => setTournamentOpen((v) => !v)}
-              className={`flex items-center gap-1.5 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition ${
-                isTournamentActive
-                  ? 'border-b-2 border-[#1E5336] text-[#1E5336]'
-                  : 'text-[#6B756B] hover:text-[#1E5336]'
-              }`}
+              className={`flex items-center gap-1.5 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition ${isTournamentActive
+                ? 'border-b-2 border-[#1E5336] text-[#1E5336]'
+                : 'text-[#6B756B] hover:text-[#1E5336]'
+                }`}
               aria-haspopup="true"
               aria-expanded={tournamentOpen}
             >
@@ -140,9 +138,9 @@ export default function Navbar() {
             {/* Dropdown Menu */}
             {tournamentOpen && (
               <div className="absolute left-0 top-full pt-1 z-50 w-72 animate-in fade-in slide-in-from-top-1 duration-150">
-                <div className="bg-[#FDFBF7] p-2 shadow-xl">
+                <div className="rounded-lg border border-[#222222]/15 bg-[#FDFBF7] p-2 shadow-xl ring-1 ring-black/5">
                   <div className="px-3 py-1.5 border-b border-[#222222]/10 mb-1">
-                    <span className="text-[10px] uppercase tracking-[0.18em] text-[#E1A728]">
+                    <span className="text-[9px] uppercase tracking-[0.18em] font-bold text-[#E1A728]">
                       Tournament & Match Central
                     </span>
                   </div>
@@ -156,20 +154,19 @@ export default function Navbar() {
                           key={sub.href}
                           href={sub.href}
                           onClick={() => setTournamentOpen(false)}
-                          className={`flex items-start gap-3 px-3 py-2.5 transition ${
-                            active
-                              ? 'bg-[#1E5336] text-[#FDFBF7]'
-                              : 'text-[#222222] hover:bg-[#1E5336]/10'
-                          }`}
+                          className={`flex items-start gap-3 rounded-md px-3 py-2.5 transition ${active
+                            ? 'bg-[#1E5336] text-[#FDFBF7]'
+                            : 'text-[#222222] hover:bg-[#1E5336]/10'
+                            }`}
                         >
-                          <div className={`mt-0.5 p-1.5 ${active ? 'bg-white/20 text-[#E1A728]' : 'bg-[#1E5336]/10 text-[#1E5336]'}`}>
+                          <div className={`mt-0.5 rounded p-1.5 ${active ? 'bg-white/20 text-[#E1A728]' : 'bg-[#1E5336]/10 text-[#1E5336]'}`}>
                             <Icon size={15} />
                           </div>
                           <div>
-                            <p className={`text-[11px] font-bold uppercase tracking-[0.14em] ${active ? 'text-[#FDFBF7]' : 'text-[#1E5336]'}`}>
+                            <p className={`text-xs font-bold uppercase tracking-[0.08em] ${active ? 'text-[#FDFBF7]' : 'text-[#1E5336]'}`}>
                               {sub.label}
                             </p>
-                            <p className={`text-[10px] leading-snug ${active ? 'text-white/80' : 'text-[#6B756B]'}`}>
+                            <p className={`text-[10px] leading-tight ${active ? 'text-white/80' : 'text-[#6B756B]'}`}>
                               {sub.description}
                             </p>
                           </div>
@@ -185,37 +182,22 @@ export default function Navbar() {
           {/* Open Play */}
           <Link
             href="/pickleball/open-play"
-            className={`flex items-center gap-1.5 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition ${
-              isActive('/pickleball/open-play')
-                ? 'border-b-2 border-[#1E5336] text-[#1E5336]'
-                : 'text-[#6B756B] hover:text-[#1E5336]'
-            }`}
+            className={`flex items-center gap-1.5 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition ${isActive('/pickleball/open-play')
+              ? 'border-b-2 border-[#1E5336] text-[#1E5336]'
+              : 'text-[#6B756B] hover:text-[#1E5336]'
+              }`}
           >
             <Users size={14} />
             Open Play
           </Link>
 
-          {/* Roulette */}
-          <Link
-            href="/pickleball/roulette"
-            className={`flex items-center gap-1.5 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition ${
-              isActive('/pickleball/roulette')
-                ? 'border-b-2 border-[#1E5336] text-[#1E5336]'
-                : 'text-[#6B756B] hover:text-[#1E5336]'
-            }`}
-          >
-            <Dices size={14} />
-            Roulette
-          </Link>
-
           {/* Coaching */}
           <Link
             href="/pickleball/coaching"
-            className={`flex items-center gap-1.5 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition ${
-              isActive('/pickleball/coaching')
-                ? 'border-b-2 border-[#1E5336] text-[#1E5336]'
-                : 'text-[#6B756B] hover:text-[#1E5336]'
-            }`}
+            className={`flex items-center gap-1.5 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition ${isActive('/pickleball/coaching')
+              ? 'border-b-2 border-[#1E5336] text-[#1E5336]'
+              : 'text-[#6B756B] hover:text-[#1E5336]'
+              }`}
           >
             <GraduationCap size={14} />
             Coaching
@@ -231,11 +213,10 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => setShopOpen((v) => !v)}
-              className={`flex items-center gap-1.5 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition ${
-                isShopActive
-                  ? 'border-b-2 border-[#1E5336] text-[#1E5336]'
-                  : 'text-[#6B756B] hover:text-[#1E5336]'
-              }`}
+              className={`flex items-center gap-1.5 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition ${isShopActive
+                ? 'border-b-2 border-[#1E5336] text-[#1E5336]'
+                : 'text-[#6B756B] hover:text-[#1E5336]'
+                }`}
               aria-haspopup="true"
               aria-expanded={shopOpen}
             >
@@ -266,11 +247,10 @@ export default function Navbar() {
                           key={sub.href}
                           href={sub.href}
                           onClick={() => setShopOpen(false)}
-                          className={`flex items-start gap-3 rounded-md px-3 py-2.5 transition ${
-                            active
-                              ? 'bg-[#1E5336] text-[#FDFBF7]'
-                              : 'text-[#222222] hover:bg-[#1E5336]/10'
-                          }`}
+                          className={`flex items-start gap-3 rounded-md px-3 py-2.5 transition ${active
+                            ? 'bg-[#1E5336] text-[#FDFBF7]'
+                            : 'text-[#222222] hover:bg-[#1E5336]/10'
+                            }`}
                         >
                           <div className={`mt-0.5 rounded p-1.5 ${active ? 'bg-white/20 text-[#E1A728]' : 'bg-[#1E5336]/10 text-[#1E5336]'}`}>
                             <Icon size={15} />
@@ -292,20 +272,23 @@ export default function Navbar() {
             )}
           </div>
 
+          <Link
+            href="/events"
+            className={`flex items-center gap-1.5 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition ${isActive('/events')
+              ? 'border-b-2 border-[#1E5336] text-[#1E5336]'
+              : 'text-[#6B756B] hover:text-[#1E5336]'
+              }`}
+          >
+            <Calendar size={14} />
+            Events
+          </Link>
+
           <span className="mx-2 h-6 w-px bg-[#222222]/15" aria-hidden="true" />
 
           <Link
-            href="/pickleball/booking?manage=1"
-            className="border-b border-[#1E5336] px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#222222] transition hover:text-[#1E5336]"
-          >
-            Manage booking
-          </Link>
-
-          <Link
             href="/"
-            className={`border-b border-[#1E5336] px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition ${
-              isActive('/') ? 'text-[#1E5336]' : 'text-[#222222] hover:text-[#1E5336]'
-            }`}
+            className={`border-b border-[#1E5336] px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition ${isActive('/') ? 'text-[#1E5336]' : 'text-[#222222] hover:text-[#1E5336]'
+              }`}
           >
             Back to home
           </Link>
@@ -331,9 +314,8 @@ export default function Navbar() {
             <Link
               href="/pickleball/booking"
               onClick={() => setMobileOpen(false)}
-              className={`flex items-center gap-2 py-2 text-xs font-bold uppercase tracking-[0.14em] ${
-                isActive('/pickleball/booking') ? 'text-[#1E5336]' : 'text-[#6B756B]'
-              }`}
+              className={`flex items-center gap-2 py-2 text-xs font-bold uppercase tracking-[0.14em] ${isActive('/pickleball/booking') ? 'text-[#1E5336]' : 'text-[#6B756B]'
+                }`}
             >
               <CalendarCheck size={16} />
               Courts
@@ -344,9 +326,8 @@ export default function Navbar() {
               <button
                 type="button"
                 onClick={() => setMobileTournamentOpen((v) => !v)}
-                className={`flex w-full items-center justify-between text-xs font-bold uppercase tracking-[0.14em] ${
-                  isTournamentActive ? 'text-[#1E5336]' : 'text-[#222222]'
-                }`}
+                className={`flex w-full items-center justify-between text-xs font-bold uppercase tracking-[0.14em] ${isTournamentActive ? 'text-[#1E5336]' : 'text-[#222222]'
+                  }`}
               >
                 <span className="flex items-center gap-2">
                   <Trophy size={16} className={isTournamentActive ? 'text-[#E1A728]' : ''} />
@@ -365,9 +346,8 @@ export default function Navbar() {
                         key={sub.href}
                         href={sub.href}
                         onClick={() => setMobileOpen(false)}
-                        className={`flex items-center justify-between py-1.5 text-xs font-medium ${
-                          active ? 'text-[#1E5336] font-bold' : 'text-[#6B756B]'
-                        }`}
+                        className={`flex items-center justify-between py-1.5 text-xs font-medium ${active ? 'text-[#1E5336] font-bold' : 'text-[#6B756B]'
+                          }`}
                       >
                         <span className="flex items-center gap-2">
                           <Icon size={14} className={active ? 'text-[#1E5336]' : 'text-[#6B756B]'} />
@@ -385,33 +365,19 @@ export default function Navbar() {
             <Link
               href="/pickleball/open-play"
               onClick={() => setMobileOpen(false)}
-              className={`flex items-center gap-2 py-2 text-xs font-bold uppercase tracking-[0.14em] ${
-                isActive('/pickleball/open-play') ? 'text-[#1E5336]' : 'text-[#6B756B]'
-              }`}
+              className={`flex items-center gap-2 py-2 text-xs font-bold uppercase tracking-[0.14em] ${isActive('/pickleball/open-play') ? 'text-[#1E5336]' : 'text-[#6B756B]'
+                }`}
             >
               <Users size={16} />
               Open Play
-            </Link>
-
-            {/* Roulette */}
-            <Link
-              href="/pickleball/roulette"
-              onClick={() => setMobileOpen(false)}
-              className={`flex items-center gap-2 py-2 text-xs font-bold uppercase tracking-[0.14em] ${
-                isActive('/pickleball/roulette') ? 'text-[#1E5336]' : 'text-[#6B756B]'
-              }`}
-            >
-              <Dices size={16} />
-              Roulette
             </Link>
 
             {/* Coaching */}
             <Link
               href="/pickleball/coaching"
               onClick={() => setMobileOpen(false)}
-              className={`flex items-center gap-2 py-2 text-xs font-bold uppercase tracking-[0.14em] ${
-                isActive('/pickleball/coaching') ? 'text-[#1E5336]' : 'text-[#6B756B]'
-              }`}
+              className={`flex items-center gap-2 py-2 text-xs font-bold uppercase tracking-[0.14em] ${isActive('/pickleball/coaching') ? 'text-[#1E5336]' : 'text-[#6B756B]'
+                }`}
             >
               <GraduationCap size={16} />
               Coaching
@@ -422,9 +388,8 @@ export default function Navbar() {
               <button
                 type="button"
                 onClick={() => setMobileShopOpen((v) => !v)}
-                className={`flex w-full items-center justify-between py-2 text-xs font-bold uppercase tracking-[0.14em] ${
-                  isShopActive ? 'text-[#1E5336]' : 'text-[#222222]'
-                }`}
+                className={`flex w-full items-center justify-between py-2 text-xs font-bold uppercase tracking-[0.14em] ${isShopActive ? 'text-[#1E5336]' : 'text-[#222222]'
+                  }`}
               >
                 <div className="flex items-center gap-2">
                   <ShoppingBag size={16} className={isShopActive ? 'text-[#E1A728]' : ''} />
@@ -446,9 +411,8 @@ export default function Navbar() {
                         key={sub.href}
                         href={sub.href}
                         onClick={() => setMobileOpen(false)}
-                        className={`flex items-center gap-2 py-1.5 text-xs font-medium transition ${
-                          active ? 'font-bold text-[#1E5336]' : 'text-[#6B756B] hover:text-[#1E5336]'
-                        }`}
+                        className={`flex items-center gap-2 py-1.5 text-xs font-medium transition ${active ? 'font-bold text-[#1E5336]' : 'text-[#6B756B] hover:text-[#1E5336]'
+                          }`}
                       >
                         <Icon size={14} className={active ? 'text-[#E1A728]' : 'text-[#6B756B]'} />
                         <span>{sub.label}</span>
@@ -459,22 +423,23 @@ export default function Navbar() {
               )}
             </div>
 
-            <span className="my-2 h-px bg-[#222222]/10" aria-hidden="true" />
-
             <Link
-              href="/pickleball/booking?manage=1"
+              href="/events"
               onClick={() => setMobileOpen(false)}
-              className="border-b border-[#1E5336] py-2 text-xs font-bold uppercase tracking-[0.14em] text-[#222222]"
+              className={`flex items-center gap-2 py-2 text-xs font-bold uppercase tracking-[0.14em] ${isActive('/events') ? 'text-[#1E5336]' : 'text-[#6B756B]'
+                }`}
             >
-              Manage booking
+              <Calendar size={16} />
+              Events
             </Link>
+
+            <span className="my-2 h-px bg-[#222222]/10" aria-hidden="true" />
 
             <Link
               href="/"
               onClick={() => setMobileOpen(false)}
-              className={`border-b border-[#1E5336] py-2 text-xs font-bold uppercase tracking-[0.14em] ${
-                isActive('/') ? 'text-[#1E5336]' : 'text-[#222222]'
-              }`}
+              className={`border-b border-[#1E5336] py-2 text-xs font-bold uppercase tracking-[0.14em] ${isActive('/') ? 'text-[#1E5336]' : 'text-[#222222]'
+                }`}
             >
               Back to home
             </Link>

@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { usePickleball } from '@/context/PickleballContext'
 import { OpenPlaySession } from '@/lib/data'
 import {
-  Volleyball,
   Calendar,
   Clock,
   Plus,
@@ -18,44 +17,23 @@ import {
   ToggleRight,
   ExternalLink,
   ShieldCheck,
-  Check,
-  X,
-  Layers,
   Settings,
-  Flame,
   Info,
 } from 'lucide-react'
 
-type OpenPlayTab = 'availability' | 'schedules' | 'settings'
-
-interface CourtInfo {
-  id: string
-  name: string
-  type: string
-  surface: string
-  lights: boolean
-  defaultRate: number
-}
-
-const REGULATION_COURTS: CourtInfo[] = [
-  { id: 'court-1', name: 'Court 1', type: 'Regulation Indoor', surface: 'Pro-Cushion Hardcourt', lights: true, defaultRate: 300 },
-  { id: 'court-2', name: 'Court 2', type: 'Regulation Indoor', surface: 'Pro-Cushion Hardcourt', lights: true, defaultRate: 300 },
-  { id: 'court-3', name: 'Court 3', type: 'Regulation Indoor', surface: 'Pro-Cushion Hardcourt', lights: true, defaultRate: 350 },
-]
+type OpenPlayTab = 'schedules' | 'settings'
 
 export default function AdminOpenPlayPage() {
   const {
     openPlaySessions,
     createOpenPlaySession,
     updateOpenPlaySession,
-    cancelOpenPlaySession,
+    deleteOpenPlaySession,
     toggleRegistration,
     toggleQueue,
-    courtOverrides,
-    updateCourtOverrideStatus,
   } = usePickleball()
 
-  const [activeTab, setActiveTab] = useState<OpenPlayTab>('availability')
+  const [activeTab, setActiveTab] = useState<OpenPlayTab>('schedules')
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
   const [isLoading, setIsLoading] = useState(false)
 
@@ -72,7 +50,7 @@ export default function AdminOpenPlayPage() {
   // Add / Edit Session Modal State
   const [isAddSessionModalOpen, setIsAddSessionModalOpen] = useState(false)
   const [editingSession, setEditingSession] = useState<OpenPlaySession | null>(null)
-  const [court, setCourt] = useState('Court 1')
+  const [court, setCourt] = useState('Before')
   const [date, setDate] = useState('2026-08-31')
   const [dayOfWeek, setDayOfWeek] = useState('Monday')
   const [startTime, setStartTime] = useState('5:00 PM')
@@ -84,22 +62,9 @@ export default function AdminOpenPlayPage() {
   // Player Valid ID Preview
   const [viewingPlayerId, setViewingPlayerId] = useState<{ name: string; idUrl: string; context?: string } | null>(null)
 
-  // Quick court status helper
-  const getCourtStatus = (courtId: string) => {
-    return courtOverrides[courtId] || 'available'
-  }
-
-  const handleSetCourtStatus = (courtId: string, courtName: string, status: 'available' | 'maintenance' | 'occupied') => {
-    updateCourtOverrideStatus(courtId, status)
-    setFeedback({
-      type: 'success',
-      message: `${courtName} status updated to "${status === 'available' ? 'Available for Open Play' : status}".`,
-    })
-  }
-
   const handleOpenAddSession = () => {
     setEditingSession(null)
-    setCourt('Court 1')
+    setCourt('Before')
     setDate('2026-08-31')
     setDayOfWeek('Monday')
     setStartTime('5:00 PM')
@@ -129,17 +94,28 @@ export default function AdminOpenPlayPage() {
     setIsAddSessionModalOpen(false)
   }
 
-  const handleConfirmCancelSession = (session: OpenPlaySession) => {
+  const activeOpenPlaySessions = useMemo(
+    () => openPlaySessions.filter((s) => s.status !== 'cancelled'),
+    [openPlaySessions]
+  )
+
+  const handleConfirmDeleteSession = (session: OpenPlaySession) => {
     setConfirmationModal({
       isOpen: true,
-      title: 'Confirm Cancel Session',
-      description: `Are you sure you want to cancel the Open Play session on ${session.court} (${session.dayOfWeek} ${session.startTime} - ${session.endTime})? Registered players will be notified.`,
-      confirmLabel: 'Cancel Session',
+      title: 'Delete Open Play Session',
+      description: `Are you sure you want to permanently delete the Open Play session on ${session.court} (${session.dayOfWeek || 'Scheduled'} ${session.startTime} - ${session.endTime})? Registered players will no longer see this session.`,
+      confirmLabel: 'Delete Session',
       isDestructive: true,
-      onConfirm: () => {
-        cancelOpenPlaySession(session.id)
-        setFeedback({ type: 'success', message: 'Session cancelled.' })
+      onConfirm: async () => {
+        setIsLoading(true)
+        const ok = await deleteOpenPlaySession(session.id)
+        setIsLoading(false)
         setConfirmationModal(null)
+        if (ok) {
+          setFeedback({ type: 'success', message: `${session.court} Open Play session deleted successfully.` })
+        } else {
+          setFeedback({ type: 'error', message: `Failed to delete ${session.court} session. Please verify your admin session and try again.` })
+        }
       },
     })
   }
@@ -163,17 +139,23 @@ export default function AdminOpenPlayPage() {
                   Pickleball Suite
                 </span>
                 <span className="text-xs text-[#6B756B]">·</span>
-                <span className="text-xs font-semibold text-[#1E5336]">Court Availability Management</span>
+                <span className="text-xs font-semibold text-[#1E5336]">Drop-In Schedules</span>
               </div>
               <h1 className="mt-1 font-serif text-3xl sm:text-4xl text-[#1E5336]">
-                Open Play Court Availability
+                Open Play Drop-In Schedules
               </h1>
               <p className="mt-1 text-xs text-[#6B756B]">
-                Configure which courts are available for drop-in Open Play, toggle live availability, and manage operational schedules.
+                Schedule Open Play sessions, manage participant rosters, and configure drop-in admission rules.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/admin/courts"
+                className="flex items-center gap-1.5 border border-[#1E5336]/30 bg-white px-3.5 py-2.5 text-xs uppercase tracking-wider font-bold text-[#1E5336] hover:bg-[#1E5336] hover:text-white transition shadow-2xs"
+              >
+                <span>Court Schedule →</span>
+              </Link>
               <Link
                 href="/admin/queue"
                 className="flex items-center gap-1.5 border border-[#1E5336] bg-[#1E5336] px-4 py-2.5 text-xs uppercase tracking-wider font-bold text-white hover:bg-[#153b26] transition shadow-xs"
@@ -195,7 +177,7 @@ export default function AdminOpenPlayPage() {
             <div className="flex items-center gap-2.5 text-[#1E5336]">
               <Info size={16} className="shrink-0" />
               <p className="text-[#222222]">
-                <strong className="text-[#1E5336]">Court Availability Mode:</strong> This section manages court availability and drop-in schedules. For player queues, pair shuffling, opponent matchups, and the live leaderboard, use the dedicated <Link href="/admin/queue" className="font-bold underline text-[#1E5336]">Pickleball Queue</Link> module.
+                <strong className="text-[#1E5336]">Drop-In Sessions Mode:</strong> Manage Open Play sessions and rosters here. For court statuses, visit <Link href="/admin/courts" className="font-bold underline text-[#1E5336]">Court Schedule</Link>, or use <Link href="/admin/queue" className="font-bold underline text-[#1E5336]">Pickleball Queue</Link> for player matchups.
               </p>
             </div>
           </div>
@@ -203,8 +185,7 @@ export default function AdminOpenPlayPage() {
           {/* Tabs Navigation */}
           <div className="mt-6 flex flex-wrap gap-2 border-t border-[#222222]/10 pt-4">
             {[
-              { id: 'availability', label: 'Court Availability', icon: Volleyball },
-              { id: 'schedules', label: 'Drop-In Schedules', count: openPlaySessions.length, icon: Calendar },
+              { id: 'schedules', label: 'Drop-In Schedules', count: activeOpenPlaySessions.length, icon: Calendar },
               { id: 'settings', label: 'Open Play Settings', icon: Settings },
             ].map(({ id, label, count, icon: Icon }) => (
               <button
@@ -262,134 +243,7 @@ export default function AdminOpenPlayPage() {
         )}
 
         {/* =========================================================================
-            TAB 1: COURT AVAILABILITY MANAGEMENT
-            ========================================================================= */}
-        {activeTab === 'availability' && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-[#222222]/15 bg-[#FDFBF7] p-5 shadow-sm">
-              <div>
-                <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-[#E1A728]">
-                  Court Operations
-                </span>
-                <h2 className="font-serif text-2xl text-[#1E5336]">
-                  Regulation Courts Operational Status
-                </h2>
-                <p className="text-xs text-[#6B756B]">
-                  Enable or disable Open Play availability on Courts 1, 2, and 3 in real time. Changes synchronize immediately with the User Dashboard.
-                </p>
-              </div>
-            </div>
-
-            <div className="grid gap-6 md:grid-cols-3">
-              {REGULATION_COURTS.map((c) => {
-                const currentStatus = getCourtStatus(c.id)
-                const isAvailable = currentStatus === 'available'
-                const isMaintenance = currentStatus === 'maintenance'
-                const isOccupied = currentStatus === 'occupied'
-
-                return (
-                  <div
-                    key={c.id}
-                    className={`rounded-xl border p-6 shadow-sm bg-white space-y-4 ${
-                      isAvailable
-                        ? 'border-emerald-300 ring-2 ring-emerald-500/10'
-                        : isMaintenance
-                        ? 'border-rose-300 bg-rose-50/10'
-                        : 'border-amber-300 bg-amber-50/10'
-                    }`}
-                  >
-                    {/* Header */}
-                    <div className="flex items-center justify-between border-b border-[#222222]/10 pb-3">
-                      <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#6B756B]">
-                          {c.type}
-                        </span>
-                        <h3 className="font-serif text-2xl text-[#1E5336]">{c.name}</h3>
-                      </div>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                          isAvailable
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : isMaintenance
-                            ? 'bg-rose-100 text-rose-800'
-                            : 'bg-amber-100 text-amber-900'
-                        }`}
-                      >
-                        {isAvailable ? 'Available for Open Play' : isMaintenance ? 'Maintenance' : 'Unavailable'}
-                      </span>
-                    </div>
-
-                    {/* Court Specs */}
-                    <div className="space-y-1.5 text-xs text-[#6B756B]">
-                      <div className="flex justify-between">
-                        <span>Surface:</span>
-                        <strong className="text-[#222222]">{c.surface}</strong>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>Lighting:</span>
-                        <strong className="text-[#222222]">{c.lights ? 'Pro LED Floodlights' : 'None'}</strong>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>Standard Rate:</span>
-                        <strong className="text-[#1E5336]">₱{c.defaultRate}/hr</strong>
-                      </div>
-                    </div>
-
-                    {/* Operational Status Toggle Buttons */}
-                    <div className="pt-3 border-t border-[#222222]/10 space-y-2">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#6B756B]">
-                        Set Court Availability:
-                      </p>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleSetCourtStatus(c.id, c.name, 'available')}
-                          className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded text-xs font-bold uppercase transition ${
-                            isAvailable
-                              ? 'bg-[#1E5336] text-white shadow-xs'
-                              : 'border border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
-                          }`}
-                        >
-                          <Check size={13} />
-                          <span>Available</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleSetCourtStatus(c.id, c.name, 'occupied')}
-                          className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded text-xs font-bold uppercase transition ${
-                            isOccupied
-                              ? 'bg-amber-600 text-white shadow-xs'
-                              : 'border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
-                          }`}
-                        >
-                          <X size={13} />
-                          <span>Unavailable</span>
-                        </button>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => handleSetCourtStatus(c.id, c.name, 'maintenance')}
-                        className={`w-full py-1.5 px-3 rounded text-[11px] font-bold uppercase transition ${
-                          isMaintenance
-                            ? 'bg-rose-700 text-white shadow-xs'
-                            : 'border border-rose-200 text-rose-700 hover:bg-rose-50'
-                        }`}
-                      >
-                        Set Under Maintenance
-                      </button>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* =========================================================================
-            TAB 2: DROP-IN OPEN PLAY SCHEDULES
+            TAB 1: DROP-IN OPEN PLAY SCHEDULES
             ========================================================================= */}
         {activeTab === 'schedules' && (
           <div className="space-y-6">
@@ -399,7 +253,7 @@ export default function AdminOpenPlayPage() {
                   Schedule Management
                 </span>
                 <h2 className="font-serif text-2xl text-[#1E5336]">
-                  Open Play Drop-In Sessions ({openPlaySessions.length})
+                  Open Play Drop-In Sessions ({activeOpenPlaySessions.length})
                 </h2>
                 <p className="text-xs text-[#6B756B]">
                   Create scheduled time windows where registered players can drop in. Control registration and queue access per session.
@@ -416,7 +270,7 @@ export default function AdminOpenPlayPage() {
               </button>
             </div>
 
-            {openPlaySessions.length === 0 ? (
+            {activeOpenPlaySessions.length === 0 ? (
               <div className="rounded-xl border-2 border-dashed border-[#222222]/20 bg-[#FDFBF7] p-12 text-center text-[#6B756B]">
                 <Calendar size={36} className="mx-auto text-[#E1A728] mb-2" />
                 <h3 className="font-serif text-lg font-bold text-[#1E5336]">No Sessions Scheduled</h3>
@@ -426,7 +280,7 @@ export default function AdminOpenPlayPage() {
               </div>
             ) : (
               <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {openPlaySessions.map((session) => (
+                {activeOpenPlaySessions.map((session) => (
                   <div
                     key={session.id}
                     className="flex flex-col justify-between rounded-xl border border-[#222222]/15 bg-white p-5 shadow-sm space-y-4"
@@ -448,9 +302,9 @@ export default function AdminOpenPlayPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleConfirmCancelSession(session)}
+                            onClick={() => handleConfirmDeleteSession(session)}
                             className="text-rose-600 hover:text-rose-800 text-xs font-semibold"
-                            title="Cancel Session"
+                            title="Delete Session"
                           >
                             <Trash2 size={14} />
                           </button>
@@ -659,9 +513,9 @@ export default function AdminOpenPlayPage() {
                   onChange={(e) => setCourt(e.target.value)}
                   className="w-full rounded border border-[#222222]/20 p-2.5 bg-white outline-none focus:border-[#1E5336]"
                 >
-                  <option value="Court 1">Court 1</option>
-                  <option value="Court 2">Court 2</option>
-                  <option value="Court 3">Court 3</option>
+                  <option value="Before">Before</option>
+                  <option value="Patience">Patience</option>
+                  <option value="Power">Power</option>
                 </select>
               </div>
 

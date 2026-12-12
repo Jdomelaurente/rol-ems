@@ -1,14 +1,72 @@
 'use client'
 
-import React, { use } from 'react'
+import React, { use, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePickleball } from '@/context/PickleballContext'
-import { Activity, ArrowLeft, RotateCcw, AlertTriangle, Check, Volume2, Shield } from 'lucide-react'
+import { ArrowLeft, Shield } from 'lucide-react'
 
 export default function UmpireLiveConsolePage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params)
   const matchId = resolvedParams.id
   const { liveMatches, updateLiveScore, switchLiveServer, addPointHistory } = usePickleball()
+  const [authStatus, setAuthStatus] = useState<'checking' | 'authorized' | 'denied'>('checking')
+
+  useEffect(() => {
+    let active = true
+    fetch('/api/admin/me', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active) return
+        const allowed = ['owner', 'super_admin', 'pickleball_admin', 'pickleball_staff']
+        if (data && allowed.includes(data.role)) {
+          setAuthStatus('authorized')
+        } else {
+          setAuthStatus('denied')
+        }
+      })
+      .catch(() => {
+        if (active) setAuthStatus('denied')
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  if (authStatus === 'checking') {
+    return (
+      <div className="min-h-screen bg-[#111827] text-white flex items-center justify-center p-6">
+        <p className="text-xs uppercase tracking-widest text-[#E1A728]">Verifying Official Umpire Credentials...</p>
+      </div>
+    )
+  }
+
+  if (authStatus === 'denied') {
+    return (
+      <div className="min-h-screen bg-[#111827] text-white flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-2xl border border-rose-500/40 bg-gray-900 p-8 text-center space-y-4">
+          <Shield size={40} className="mx-auto text-rose-400" />
+          <h2 className="text-2xl font-bold font-serif">Restricted Umpire Console</h2>
+          <p className="text-xs text-gray-300 leading-relaxed">
+            Score controls are restricted to authorized Admins and Court Officials. Spectators can follow live scores in read-only mode.
+          </p>
+          <div className="flex flex-col gap-2 pt-2">
+            <Link
+              href={`/score/${matchId}`}
+              className="rounded-lg bg-[#1E5336] px-4 py-2.5 text-xs font-bold uppercase text-white hover:bg-[#153b26]"
+            >
+              Open Read-Only Spectator View
+            </Link>
+            <Link
+              href={`/admin/login?next=${encodeURIComponent(`/umpire/${matchId}`)}`}
+              className="text-xs text-[#E1A728] underline py-1"
+            >
+              Sign in as Admin / Official
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   const match = liveMatches.find((m) => m.id === matchId) || liveMatches[0]
 

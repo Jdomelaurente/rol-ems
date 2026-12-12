@@ -254,44 +254,6 @@ export default function PaddleRentalPage() {
           </div>
         </div>
 
-        {/* Active Rentals on Court Log */}
-        {paddleRentals.filter((r) => r.status === 'Active' || r.status === 'Reserved').length > 0 && (
-          <div className="mb-10 border border-[#222222]/15 bg-[#FDFBF7] p-6 shadow-2xs">
-            <div className="flex items-center justify-between border-b border-[#222222]/10 pb-3 mb-4">
-              <div>
-                <h2 className="font-serif text-xl text-[#1E5336]">Active Rentals On Court</h2>
-                <p className="mt-1 text-xs text-[#6B756B]">Paddles currently deployed for games or reserved</p>
-              </div>
-              <span className="text-[10px] uppercase tracking-[0.14em] text-[#1E5336] font-bold bg-[#1E5336]/10 px-2.5 py-1 rounded">
-                {paddleRentals.filter((r) => r.status === 'Active' || r.status === 'Reserved').length} In Use
-              </span>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {paddleRentals
-                .filter((r) => r.status === 'Active' || r.status === 'Reserved')
-                .map((rental) => (
-                  <div key={rental.id} className="border border-[#222222]/10 bg-white p-3.5 rounded flex flex-col justify-between">
-                    <div>
-                      <div className="flex justify-between items-start mb-1">
-                        <span className="font-mono text-[10px] font-bold text-[#E1A728]">Ref #{rental.id}</span>
-                        <span className="text-[9px] uppercase font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200">
-                          {rental.status}
-                        </span>
-                      </div>
-                      <h4 className="font-bold text-xs text-[#1E5336]">{rental.paddleName}</h4>
-                      <p className="text-[11px] text-[#222222] mt-0.5">Renter: <strong>{rental.renterName}</strong></p>
-                      <p className="text-[10px] text-[#6B756B] mt-0.5">{rental.courtOrSession || rental.attachedToType}</p>
-                    </div>
-                    <div className="mt-2 pt-2 border-t border-[#222222]/5 flex justify-between items-center text-[10px] text-[#6B756B]">
-                      <span>Duration: {rental.duration}</span>
-                      <span className="font-bold text-[#1E5336]">₱{rental.totalPrice}</span>
-                    </div>
-                  </div>
-                ))}
-            </div>
-          </div>
-        )}
-
         <h2 className="font-serif text-2xl text-[#1E5336] mb-4">Available Equipment Specifications</h2>
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {filteredPaddles.length === 0 ? (

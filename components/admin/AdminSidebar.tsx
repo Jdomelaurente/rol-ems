@@ -47,6 +47,7 @@ const allNavGroups: NavGroup[] = [
     items: [
       { href: '/admin/bookings', label: 'Guests & Bookings' },
       { href: '/admin/catalog', label: 'Booking Catalog' },
+      { href: '/admin/events', label: 'Events' },
     ],
   },
   {
@@ -56,11 +57,12 @@ const allNavGroups: NavGroup[] = [
     items: [
       { href: '/admin/courts', label: 'Court Schedule' },
       { href: '/admin/reservations', label: 'Reservations' },
-      { href: '/admin/open-play', label: 'Open Play (Court Availability)' },
+      { href: '/admin/open-play', label: 'Open Play Schedules' },
       { href: '/admin/queue', label: 'Pickleball Queue' },
       { href: '/admin/matches', label: 'Match & Scoring' },
       { href: '/admin/roulette', label: 'Roulette Pairing' },
       { href: '/admin/paddles', label: 'Shop Paddle Rental' },
+      { href: '/admin/shop', label: 'Pro Shop & Orders' },
       { href: '/admin/tournaments', label: 'Tournaments' },
       { href: '/admin/coaching', label: 'Coaching & Lessons' },
       { href: '/admin/players', label: 'Player Management' },

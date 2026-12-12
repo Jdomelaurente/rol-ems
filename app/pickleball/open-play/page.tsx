@@ -1,20 +1,17 @@
 'use client'
 
-import React, { useState, useEffect, Suspense } from 'react'
+import React, { useState, Suspense } from 'react'
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
 import { usePickleball } from '@/context/PickleballContext'
 import { OpenPlaySession } from '@/lib/data'
 import {
   Users,
   Clock,
   Calendar,
-  Camera,
   Upload,
   Trophy,
   CheckCircle2,
   AlertCircle,
-  Flame,
   ShieldCheck,
 } from 'lucide-react'
 import Navbar from '@/components/layout/Navbar'
@@ -24,22 +21,8 @@ function OpenPlayContent() {
     openPlaySessions,
     paddles,
     joinOpenPlaySession,
-    leaveOpenPlaySession,
     rentPaddle,
-    playerStats,
   } = usePickleball()
-
-  const searchParams = useSearchParams()
-  const initialTab = searchParams.get('tab')
-
-  // Streamlined Open Play tabs: 'sessions' (default) & 'stats'
-  // (Courts are managed under the dedicated Courts navbar category)
-  const [activeTab, setActiveTab] = useState<'sessions' | 'stats'>(() => {
-    if (initialTab === 'stats') {
-      return 'stats'
-    }
-    return 'sessions'
-  })
 
   // Join Open Play Session Modal State
   const [selectedSession, setSelectedSession] = useState<OpenPlaySession | null>(null)
@@ -65,12 +48,6 @@ function OpenPlayContent() {
     title: string
     message: string
   } | null>(null)
-
-  useEffect(() => {
-    if (initialTab === 'stats' || initialTab === 'sessions') {
-      setActiveTab(initialTab)
-    }
-  }, [initialTab])
 
   const handleIdUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -246,13 +223,13 @@ function OpenPlayContent() {
                 Drop-In Open Play Sessions
               </h1>
               <p className="mt-2 text-sm text-[#6B756B] max-w-2xl">
-                Join drop-in open play sessions with unlimited player slots, flexible payments, on-site paddle rentals, and live player leaderboards.
+                Join drop-in open play sessions with unlimited player slots, flexible payments, and on-site paddle rentals.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
               <span className="border border-[#222222]/15 bg-white px-3.5 py-2 text-[10px] uppercase tracking-[0.14em] font-bold text-[#1E5336] rounded-md shadow-2xs">
-                {openPlaySessions.length} Scheduled Open Play Sessions
+                {openPlaySessions.filter((s) => s.status !== 'cancelled').length} Scheduled Open Play Sessions
               </span>
             </div>
           </div>
@@ -289,61 +266,18 @@ function OpenPlayContent() {
           </div>
         )}
 
-        {/* Open Play Sub-Navigation */}
-        <div className="mb-8 flex flex-wrap gap-2 border-b border-[#222222]/10 pb-3">
-          {[
-            {
-              id: 'sessions' as const,
-              label: 'Open Play Sessions',
-              icon: Users,
-              badge: `${openPlaySessions.length} Active`,
-            },
-            {
-              id: 'stats' as const,
-              label: 'Leaderboard',
-              icon: Trophy,
-              badge: `${playerStats.length} Players`,
-            },
-          ].map((tab) => {
-            const Icon = tab.icon
-            const isActive = activeTab === tab.id
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 rounded-md px-4 py-2.5 text-xs font-bold uppercase tracking-[0.12em] transition ${
-                  isActive
-                    ? 'bg-[#1E5336] text-[#FDFBF7] shadow-sm'
-                    : 'bg-[#FDFBF7] text-[#6B756B] border border-[#222222]/15 hover:border-[#1E5336] hover:text-[#1E5336]'
-                }`}
-              >
-                <Icon size={14} className={isActive ? 'text-[#E1A728]' : 'text-[#6B756B]'} />
-                <span>{tab.label}</span>
-                <span
-                  className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-bold ${
-                    isActive ? 'bg-white/20 text-[#FDFBF7]' : 'bg-[#222222]/10 text-[#6B756B]'
-                  }`}
-                >
-                  {tab.badge}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-
         {/* =========================================================================
-            TAB 1: ACTIVE OPEN PLAY SESSIONS
+            ACTIVE OPEN PLAY SESSIONS
             ========================================================================= */}
-        {activeTab === 'sessions' && (
-          <div className="space-y-6 animate-in fade-in duration-200">
-            <div className="border-b border-[#222222]/10 pb-4">
-              <h2 className="font-serif text-3xl text-[#1E5336]">Active Open Play Sessions</h2>
+        <div className="space-y-6 animate-in fade-in duration-200">
+          <div className="border-b border-[#222222]/10 pb-4">
+            <h2 className="font-serif text-3xl text-[#1E5336]">Active Open Play Sessions</h2>
               <p className="mt-1 text-xs text-[#6B756B]">
                 Select a session and register with your details to join. Unlimited participants accepted per session.
               </p>
             </div>
 
-            {openPlaySessions.length === 0 ? (
+            {openPlaySessions.filter((s) => s.status !== 'cancelled').length === 0 ? (
               <div className="border border-[#222222]/15 bg-[#FDFBF7] p-12 text-center text-[#6B756B] rounded-xl shadow-xs">
                 <Users size={36} className="mx-auto text-[#E1A728] mb-2" />
                 <p className="text-sm font-semibold">No open play sessions currently scheduled.</p>
@@ -351,7 +285,9 @@ function OpenPlayContent() {
               </div>
             ) : (
               <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {openPlaySessions.map((session) => (
+                {openPlaySessions
+                  .filter((s) => s.status !== 'cancelled')
+                  .map((session) => (
                   <div
                     key={session.id}
                     className="flex flex-col justify-between rounded-xl border border-[#222222]/15 bg-[#FDFBF7] p-5 shadow-xs transition hover:border-[#1E5336] hover:shadow-md"
@@ -414,57 +350,7 @@ function OpenPlayContent() {
                 ))}
               </div>
             )}
-          </div>
-        )}
-
-        {/* =========================================================================
-            TAB 2: PLAYER LEADERBOARD
-            ========================================================================= */}
-        {activeTab === 'stats' && (
-          <div className="rounded-xl border border-[#222222]/15 bg-[#FDFBF7] p-6 sm:p-8 shadow-sm animate-in fade-in duration-200">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#222222]/10 pb-4 mb-4">
-              <div>
-                <h2 className="font-serif text-3xl text-[#1E5336]">Player Win/Loss Leaderboard</h2>
-                <p className="text-xs text-[#6B756B] mt-1">
-                  Player performance rankings and win rates across Open Play sessions and club matches.
-                </p>
-              </div>
-              <span className="text-xs font-bold text-[#E1A728] uppercase tracking-wider">
-                {playerStats.length} Ranked Players
-              </span>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-[#222222]/10 text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">
-                  <tr>
-                    <th className="py-3 pr-3">Rank</th>
-                    <th className="py-3 pr-3">Player</th>
-                    <th className="py-3 pr-3">Wins</th>
-                    <th className="py-3 pr-3">Losses</th>
-                    <th className="py-3 pr-3">Win Rate</th>
-                    <th className="py-3">Streak</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#222222]/10">
-                  {playerStats.map((st) => (
-                    <tr key={st.id} className="hover:bg-[#F3F0EC]/60 transition">
-                      <td className="py-3 pr-3 font-bold text-[#1E5336]">#{st.rank}</td>
-                      <td className="py-3 pr-3 font-bold text-[#222222]">{st.name}</td>
-                      <td className="py-3 pr-3 font-bold text-[#1E5336]">{st.wins}W</td>
-                      <td className="py-3 pr-3 font-bold text-[#E1A728]">{st.losses}L</td>
-                      <td className="py-3 pr-3 font-mono font-bold">{st.winRate}%</td>
-                      <td className="py-3 font-bold text-[#E1A728] flex items-center gap-1">
-                        <Flame size={13} className="text-[#E1A728]" />
-                        <span>{st.streak}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+        </div>
 
         {/* Informational Tournament Central Callout */}
         <div className="mt-12 rounded-xl border border-[#222222]/10 bg-[#FDFBF7] p-5 flex flex-col sm:flex-row items-center justify-between gap-4">

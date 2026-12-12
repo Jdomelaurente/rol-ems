@@ -43,7 +43,7 @@ export async function POST(request: Request) {
 
     if (action === 'add_coach') {
       const session = await getSession()
-      if (session && !hasPickleballStaffAccess(session)) {
+      if (!session || !hasPickleballStaffAccess(session)) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
       }
 
@@ -72,7 +72,7 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   const session = await getSession()
-  if (session && !hasPickleballStaffAccess(session)) {
+  if (!session || !hasPickleballStaffAccess(session)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
   }
 
@@ -104,7 +104,7 @@ export async function PATCH(request: Request) {
 
 export async function DELETE(request: Request) {
   const session = await getSession()
-  if (session && !hasPickleballStaffAccess(session)) {
+  if (!session || !hasPickleballStaffAccess(session)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
   }
 

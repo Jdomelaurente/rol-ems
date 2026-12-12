@@ -98,9 +98,9 @@ export const gameRentals: EventAddOn[] = [
 ]
 
 export const pickleballOptions: CottageType[] = [
-  { name: 'Court 01', detail: 'Standard pickleball court', price: '₱350 / hour', image: '/sports-events/pickleball.jpg' },
-  { name: 'Court 02', detail: 'Standard pickleball court', price: '₱350 / hour', image: '/sports-events/pickleball.jpg' },
-  { name: 'Court 03', detail: 'Standard pickleball court', price: '₱350 / hour', image: '/sports-events/pickleball.jpg' },
+  { name: 'Before', detail: 'Standard pickleball court', price: '₱350 / hour', image: '/sports-events/pickleball.jpg' },
+  { name: 'Patience', detail: 'Standard pickleball court', price: '₱350 / hour', image: '/sports-events/pickleball.jpg' },
+  { name: 'Power', detail: 'Standard pickleball court', price: '₱350 / hour', image: '/sports-events/pickleball.jpg' },
 ]
 
 export const badmintonOptions: CottageType[] = [
@@ -183,12 +183,15 @@ export type Paddle = {
   model: string
   type: PaddleType
   price: number
+  hourlyRate?: number
+  dailyRate?: number
   availability: PaddleStatus
   quantityAvailable: number
   totalQuantity: number
   rentalDuration: string
   condition: PaddleCondition
   image?: string
+  photoUrl?: string
   notes?: string
 }
 
@@ -200,20 +203,37 @@ export type PaymentMethod =
   | 'Online Gateway'
   | 'Pay at Counter'
 
+export type PaddleRentalStatus =
+  | 'Pending'
+  | 'Confirmed'
+  | 'Picked up'
+  | 'Returned'
+  | 'Cancelled'
+  | 'Active'
+  | 'Reserved'
+
 export type PaddleRental = {
   id: string
   paddleId: string
   paddleName: string
   renterName: string
   renterContact?: string
+  customerEmail?: string
   attachedToType: 'Court Booking' | 'Open Play' | 'Tournament' | 'Standalone'
   attachedToId?: string
   courtOrSession?: string
   date: string
   time: string
+  startTime?: string
+  endTime?: string
   duration: string
+  rentalRateType?: 'hourly' | 'daily' | 'session'
   totalPrice: number
   totalFee?: number
+  depositAmount?: number
+  lateFee?: number
+  damageNotes?: string
+  notes?: string
   customerName?: string
   quantity?: number
   courtAssigned?: string
@@ -221,7 +241,7 @@ export type PaddleRental = {
   returnedAt?: string
   paymentMethod: PaymentMethod
   paymentStatus: 'paid' | 'pending'
-  status: 'Active' | 'Reserved' | 'Returned' | 'Cancelled'
+  status: PaddleRentalStatus
   rentedAt: string
 }
 
@@ -236,6 +256,35 @@ export type TournamentStatus =
 export type TournamentFormat = 'pairing' | 'team-event'
 
 export type TournamentBracketFormat = 'single-elimination' | 'double-elimination' | 'round-robin' | 'group-stage'
+
+export const TOURNAMENT_MAIN_CATEGORIES = ['Beginner', 'Novice', 'Intermediate'] as const
+export type TournamentMainCategory = typeof TOURNAMENT_MAIN_CATEGORIES[number]
+
+export const TOURNAMENT_DIVISION_TIERS = ['Low', 'High'] as const
+export type TournamentDivisionTier = typeof TOURNAMENT_DIVISION_TIERS[number]
+
+export const OFFICIAL_6_DIVISIONS = [
+  'Low Beginner',
+  'High Beginner',
+  'Low Novice',
+  'High Novice',
+  'Low Intermediate',
+  'High Intermediate',
+] as const
+export type OfficialDivisionKey = typeof OFFICIAL_6_DIVISIONS[number]
+
+export const SINGLE_TOURNAMENT_LEVELS = [
+  'Beginner',
+  'Low Beginner',
+  'High Beginner',
+  'Novice',
+  'Low Novice',
+  'High Novice',
+  'Intermediate',
+  'Low Intermediate',
+  'High Intermediate',
+] as const
+export type SingleTournamentLevel = typeof SINGLE_TOURNAMENT_LEVELS[number]
 
 export const TOURNAMENT_SKILL_CATEGORIES = [
   'Low Beginners',
@@ -258,16 +307,119 @@ export type TournamentPair = {
   player1: string
   player2: string
   extraPlayers?: string[]
+  category?: TournamentMainCategory | string
+  division?: TournamentDivisionTier | null
+  divisionKey?: string | null
+  divisionSource?: 'manual' | 'roulette'
+  divisionLocked?: boolean
+  bracketBoxId?: string | null
+  bracketLabel?: string | null
   seed?: number
-  status: 'active' | 'eliminated' | 'champion'
+  status: 'active' | 'qualified' | 'eliminated' | 'champion'
+}
+
+export type BracketSetScore = {
+  score1: number
+  score2: number
+}
+
+export type KnockoutSourceType = 'SLOT' | 'WINNER_OF' | 'LOSER_OF' | 'BYE'
+export type KnockoutTemplateType = 'cross-group' | 'straight-seeding' | 'custom'
+export type TieBreakerCriterion = 'wins' | 'h2h' | 'diff' | 'pf'
+
+export type BracketSlot = {
+  id: string
+  tournamentId: string
+  divisionKey: string
+  slotCode: string   // e.g. 'A1', 'A2', 'B1', 'B2'
+  groupLabel: string // 'A', 'B', ...
+  rank: number
+  pairId?: string
+  pairLabel: string
+  player1?: string
+  player2?: string
+  wins: number
+  losses: number
+  pointDiff: number
+  pointsScored: number
+  standingPoints: number
+  isBye?: boolean
+}
+
+export type TournamentBracketBox = {
+  id: string
+  tournamentId: string
+  divisionKey: string
+  label: string // 'A', 'B', 'C'...
+  name: string  // 'Bracket A', 'Bracket B'...
+  pairIds: string[]
+  maxPairs: number
+  qualifiersCount: number
+  locked: boolean
+  manualTieOrder?: string[] // Admin manual override / coin-toss pairId ordering inside this group
+  createdAt?: string
+}
+
+export type TournamentScoringRules = {
+  pointsToWin: number
+  winByTwo: boolean
+  allowTies: boolean
+  bestOf?: 1 | 3
+  includeThirdPlace?: boolean
+  tieBreakerOrder?: TieBreakerCriterion[]
+  winPoints: number
+  lossPoints: number
+  qualifiersPerBracket: number
+  maxPairsPerBracket: number
+}
+
+export type BracketStandingRow = {
+  rank: number
+  pairId: string
+  pairLabel: string
+  player1: string
+  player2: string
+  bracketBoxId: string
+  bracketLabel: string
+  divisionKey: string
+  played: number
+  wins: number
+  losses: number
+  pointsScored: number
+  pointsConceded: number
+  pointDiff: number
+  standingPoints: number
+  qualified: boolean
+  tieBreakNote?: string
+  tieUnresolved?: boolean
+}
+
+export type TournamentAuditLog = {
+  id: string
+  tournamentId: string
+  action: string
+  actorUsername: string
+  details: string
+  createdAt: string
 }
 
 export type Tournament = {
   id: string
   name: string
   type: string
+  selectedLevel?: string
   format: TournamentFormat
   bracketFormat?: TournamentBracketFormat
+  divisionMode?: 'manual' | 'roulette'
+  scoringRules?: TournamentScoringRules
+  qualifiersPerBracket?: number
+  maxPairsPerBracket?: number
+  divisionLocks?: Record<string, boolean>
+  confirmedQualifierIds?: Record<string, string[]>
+  bracketSlots?: BracketSlot[]
+  bracketTemplate?: KnockoutTemplateType
+  bracketBoxes?: TournamentBracketBox[]
+  auditLogs?: TournamentAuditLog[]
   date: string
   time: string
   location: string
@@ -308,27 +460,48 @@ export type RegisteredTeam = {
 
 // ─── Bracket Types ────────────────────────────────────────────────────────────
 
-export type BracketRound = 'R1' | 'R32' | 'R16' | 'QF' | 'SF' | 'Final'
+export type BracketRound = 'Group' | 'Decider' | 'R1' | 'R32' | 'R16' | 'QF' | 'SF' | '3rdPlace' | 'Final'
 
 export type BracketMatch = {
   id: string
   tournamentId?: string
+  stage?: 'group' | 'knockout' | 'decider'
+  divisionKey?: string
+  bracketBoxId?: string
+  bracketLabel?: string
   round: BracketRound
+  position?: number
   matchNumber: number
+  homeSourceType?: KnockoutSourceType
+  homeSourceRef?: string
+  awaySourceType?: KnockoutSourceType
+  awaySourceRef?: string
+  pair1Id?: string
+  pair2Id?: string
   team1: string
   team2: string
   team1Players?: string[]
   team2Players?: string[]
   score1?: number
   score2?: number
+  setScores?: BracketSetScore[]
   winner?: string
   winnerPairId?: string
+  loserPairId?: string
+  loserName?: string
+  isBye?: boolean
   court?: string
   date?: string
   time?: string
-  status: 'scheduled' | 'in-progress' | 'completed' | 'pending' | 'eliminated'
+  status: 'scheduled' | 'in-progress' | 'completed' | 'pending' | 'eliminated' | 'bye'
   nextMatchId?: string
   nextMatchSlot?: 1 | 2
+  loserNextMatchId?: string
+  loserNextSlot?: 1 | 2
+  scoreUpdatedBy?: string
+  scoreUpdatedAt?: string
+  confirmedBy?: string
+  confirmedAt?: string
 }
 
 // ─── Reservation Types ────────────────────────────────────────────────────────
@@ -357,17 +530,49 @@ export type Reservation = {
 
 // ─── Initial Courts Data ──────────────────────────────────────────────────────
 
+export const PICKLEBALL_COURT_NAMES = ['Before', 'Patience', 'Power'] as const
+
+export function getPickleballCourtName(index: number): string {
+  return PICKLEBALL_COURT_NAMES[index] || `Court ${index + 1}`
+}
+
+export function getPickleballCourtNames(count: number = 3): string[] {
+  return Array.from({ length: Math.max(1, count) }, (_, idx) => getPickleballCourtName(idx))
+}
+
+export function normalizePickleballCourtKey(court?: string | null): string {
+  const clean = (court || '').toLowerCase().trim()
+  if (!clean) return ''
+  if (clean === 'before' || clean.includes('before') || clean === 'court 1' || clean === 'court 01' || clean === 'court-1' || clean === 'court-01') {
+    return 'before'
+  }
+  if (clean === 'patience' || clean.includes('patience') || clean === 'court 2' || clean === 'court 02' || clean === 'court-2' || clean === 'court-02') {
+    return 'patience'
+  }
+  if (clean === 'power' || clean.includes('power') || clean === 'court 3' || clean === 'court 03' || clean === 'court-3' || clean === 'court-03') {
+    return 'power'
+  }
+  return clean
+}
+
+export function isSamePickleballCourt(courtA?: string | null, courtB?: string | null): boolean {
+  const kA = normalizePickleballCourtKey(courtA)
+  const kB = normalizePickleballCourtKey(courtB)
+  if (!kA || !kB) return false
+  return kA === kB || kA.includes(kB) || kB.includes(kA)
+}
+
 export const courts: Court[] = [
   {
     id: 'court-01',
-    name: 'Court 1',
+    name: 'Before',
     detail: 'Standard outdoor pickleball court with premium non-slip surface',
     price: '₱350 / hour',
     status: 'available',
   },
   {
     id: 'court-02',
-    name: 'Court 2',
+    name: 'Patience',
     detail: 'Standard outdoor pickleball court with premium non-slip surface',
     price: '₱350 / hour',
     status: 'reserved',
@@ -379,7 +584,7 @@ export const courts: Court[] = [
   },
   {
     id: 'court-03',
-    name: 'Court 3',
+    name: 'Power',
     detail: 'Standard outdoor pickleball court with premium non-slip surface',
     price: '₱350 / hour',
     status: 'open-play',
@@ -442,7 +647,7 @@ export const courtSchedule: Record<string, ScheduleSlot[]> = {
 export const openPlaySessions: OpenPlaySession[] = [
   {
     id: 'op-001',
-    court: 'Court 1',
+    court: 'Before',
     date: '2026-08-31',
     dayOfWeek: 'Monday',
     startTime: '5:00 PM',
@@ -459,7 +664,7 @@ export const openPlaySessions: OpenPlaySession[] = [
   },
   {
     id: 'op-002',
-    court: 'Court 2',
+    court: 'Patience',
     date: '2026-08-31',
     dayOfWeek: 'Monday',
     startTime: '6:00 PM',
@@ -477,7 +682,7 @@ export const openPlaySessions: OpenPlaySession[] = [
   },
   {
     id: 'op-003',
-    court: 'Court 3',
+    court: 'Power',
     date: '2026-09-01',
     dayOfWeek: 'Tuesday',
     startTime: '7:00 AM',
@@ -575,7 +780,7 @@ export const initialPaddleRentals: PaddleRental[] = [
     renterContact: '0917-111-2233',
     attachedToType: 'Court Booking',
     attachedToId: 'PB-241801',
-    courtOrSession: 'Court 2 (8:00 AM - 10:00 AM)',
+    courtOrSession: 'Patience (8:00 AM - 10:00 AM)',
     date: '2026-08-29',
     time: '8:00 AM',
     duration: '2 Hours',
@@ -593,7 +798,7 @@ export const initialPaddleRentals: PaddleRental[] = [
     renterContact: '0918-222-3344',
     attachedToType: 'Open Play',
     attachedToId: 'op-001',
-    courtOrSession: 'Court 1 Open Play (5:00 PM - 8:00 PM)',
+    courtOrSession: 'Before Open Play (5:00 PM - 8:00 PM)',
     date: '2026-08-31',
     time: '5:00 PM',
     duration: 'Session',
@@ -672,7 +877,7 @@ export const bracketMatches: BracketMatch[] = [
     score2: 7,
     winner: 'Maria Santos & Juan Rivera',
     winnerPairId: 'pair-1',
-    court: 'Court 1',
+    court: 'Before',
     date: '2026-08-30',
     time: '8:00 AM',
     status: 'completed',
@@ -691,7 +896,7 @@ export const bracketMatches: BracketMatch[] = [
     score2: 11,
     winner: 'Carlo Delos Santos & Jenny Aquino',
     winnerPairId: 'pair-4',
-    court: 'Court 2',
+    court: 'Patience',
     date: '2026-08-30',
     time: '8:00 AM',
     status: 'completed',
@@ -710,7 +915,7 @@ export const bracketMatches: BracketMatch[] = [
     score2: 5,
     winner: 'Remy Bautista & Chris Garcia',
     winnerPairId: 'pair-5',
-    court: 'Court 3',
+    court: 'Power',
     date: '2026-08-30',
     time: '9:00 AM',
     status: 'completed',
@@ -729,7 +934,7 @@ export const bracketMatches: BracketMatch[] = [
     score2: 11,
     winner: 'Dina Lim & Ed Pascual',
     winnerPairId: 'pair-8',
-    court: 'Court 1',
+    court: 'Before',
     date: '2026-08-30',
     time: '9:00 AM',
     status: 'completed',
@@ -744,7 +949,7 @@ export const bracketMatches: BracketMatch[] = [
     team2: 'Carlo Delos Santos & Jenny Aquino',
     team1Players: ['Maria Santos', 'Juan Rivera'],
     team2Players: ['Carlo Delos Santos', 'Jenny Aquino'],
-    court: 'Court 1',
+    court: 'Before',
     date: '2026-08-30',
     time: '10:30 AM',
     status: 'in-progress',
@@ -759,7 +964,7 @@ export const bracketMatches: BracketMatch[] = [
     team2: 'Dina Lim & Ed Pascual',
     team1Players: ['Remy Bautista', 'Chris Garcia'],
     team2Players: ['Dina Lim', 'Ed Pascual'],
-    court: 'Court 2',
+    court: 'Patience',
     date: '2026-08-30',
     time: '10:30 AM',
     status: 'scheduled',
@@ -772,7 +977,7 @@ export const bracketMatches: BracketMatch[] = [
     matchNumber: 7,
     team1: 'Winner SF1 (TBD)',
     team2: 'Winner SF2 (TBD)',
-    court: 'Court 1',
+    court: 'Before',
     date: '2026-08-30',
     time: '2:00 PM',
     status: 'pending',
@@ -782,12 +987,12 @@ export const bracketMatches: BracketMatch[] = [
 // ─── Reservations Data ────────────────────────────────────────────────────────
 
 export const reservations: Reservation[] = [
-  { id: '1', bookingId: 'PB-241801', customerName: 'Maria Santos', court: 'Court 2', date: '2026-08-29', time: '8:00 AM', duration: 2, players: 4, paymentMethod: 'GCash', paymentStatus: 'paid', bookingStatus: 'confirmed', total: 700, paddleRentalId: 'pdr-001', paddleRentalName: 'Paddletek Bantam TKO-C' },
-  { id: '2', bookingId: 'PB-241802', customerName: 'Juan Rivera', court: 'Court 1', date: '2026-08-29', time: '10:00 AM', duration: 1, players: 2, paymentMethod: 'Pay at Counter', paymentStatus: 'pending', bookingStatus: 'pending', total: 350 },
-  { id: '3', bookingId: 'PB-241803', customerName: 'Pedro Cruz', court: 'Court 2', date: '2026-08-29', time: '12:00 PM', duration: 2, players: 4, paymentMethod: 'Maya', paymentStatus: 'paid', bookingStatus: 'confirmed', total: 700 },
-  { id: '4', bookingId: 'PB-241804', customerName: 'Ana Lopez', court: 'Court 3', date: '2026-08-30', time: '7:00 AM', duration: 1, players: 2, paymentMethod: 'Cash', paymentStatus: 'paid', bookingStatus: 'confirmed', total: 350 },
-  { id: '5', bookingId: 'PB-241805', customerName: 'Michael Tan', court: 'Court 1', date: '2026-08-30', time: '2:00 PM', duration: 3, players: 6, paymentMethod: 'Online Gateway', paymentStatus: 'pending', bookingStatus: 'pending', total: 1050 },
-  { id: '6', bookingId: 'PB-241806', customerName: 'Lisa Mendoza', court: 'Court 3', date: '2026-08-31', time: '9:00 AM', duration: 2, players: 4, paymentMethod: 'GCash', paymentStatus: 'paid', bookingStatus: 'confirmed', total: 700 },
+  { id: '1', bookingId: 'PB-241801', customerName: 'Maria Santos', court: 'Patience', date: '2026-08-29', time: '8:00 AM', duration: 2, players: 4, paymentMethod: 'GCash', paymentStatus: 'paid', bookingStatus: 'confirmed', total: 700, paddleRentalId: 'pdr-001', paddleRentalName: 'Paddletek Bantam TKO-C' },
+  { id: '2', bookingId: 'PB-241802', customerName: 'Juan Rivera', court: 'Before', date: '2026-08-29', time: '10:00 AM', duration: 1, players: 2, paymentMethod: 'Pay at Counter', paymentStatus: 'pending', bookingStatus: 'pending', total: 350 },
+  { id: '3', bookingId: 'PB-241803', customerName: 'Pedro Cruz', court: 'Patience', date: '2026-08-29', time: '12:00 PM', duration: 2, players: 4, paymentMethod: 'Maya', paymentStatus: 'paid', bookingStatus: 'confirmed', total: 700 },
+  { id: '4', bookingId: 'PB-241804', customerName: 'Ana Lopez', court: 'Power', date: '2026-08-30', time: '7:00 AM', duration: 1, players: 2, paymentMethod: 'Cash', paymentStatus: 'paid', bookingStatus: 'confirmed', total: 350 },
+  { id: '5', bookingId: 'PB-241805', customerName: 'Michael Tan', court: 'Before', date: '2026-08-30', time: '2:00 PM', duration: 3, players: 6, paymentMethod: 'Online Gateway', paymentStatus: 'pending', bookingStatus: 'pending', total: 1050 },
+  { id: '6', bookingId: 'PB-241806', customerName: 'Lisa Mendoza', court: 'Power', date: '2026-08-31', time: '9:00 AM', duration: 2, players: 4, paymentMethod: 'GCash', paymentStatus: 'paid', bookingStatus: 'confirmed', total: 700 },
 ]
 
 // ─── New Feature Types (from Rol-ems-pickleball) ──────────────────────────────
@@ -932,7 +1137,24 @@ export const initialPlayerProgress: PlayerProgress[] = [
 
 // ─── Rebar Sports Shop Types ──────────────────────────────────────────────────
 
-export type ShopCategory = 'rental' | 'grip' | 'shuttlecock' | 'balls' | 'accessory'
+export type ShopCategory = string
+export type ShopProductStatus = 'Active' | 'Hidden' | 'Archived'
+export type ShopOrderStatus = 'Pending' | 'Paid' | 'Shipped/Ready' | 'Completed' | 'Cancelled'
+
+export type ShopCategoryItem = {
+  id: string
+  name: string
+  slug: string
+}
+
+export const initialShopCategories: ShopCategoryItem[] = [
+  { id: 'cat-paddle', name: 'Paddles & Rackets', slug: 'paddle' },
+  { id: 'cat-balls', name: 'Balls', slug: 'balls' },
+  { id: 'cat-grip', name: 'Grips & Tape', slug: 'grip' },
+  { id: 'cat-apparel', name: 'Apparel', slug: 'apparel' },
+  { id: 'cat-accessory', name: 'Accessories', slug: 'accessory' },
+  { id: 'cat-rental', name: 'Rental Gear', slug: 'rental' },
+]
 
 export type ShopItem = {
   id: string
@@ -940,32 +1162,107 @@ export type ShopItem = {
   sport: SportType | 'All'
   category: ShopCategory
   price: number
+  salePrice?: number
   stock: number
   brand: string
   description: string
+  imageUrl?: string
+  photos?: string[]
+  variants?: string[]
+  lowStockThreshold?: number
   badge?: string
+  status?: ShopProductStatus
   isRental?: boolean
+  createdAt?: string
+}
+
+export type ShopOrderItem = {
+  productId: string
+  productName: string
+  variant?: string
+  quantity: number
+  unitPrice: number
+  subtotal: number
+}
+
+export type ShopOrder = {
+  id: string
+  orderNumber: string
+  customerName: string
+  customerPhone: string
+  customerEmail?: string
+  notes?: string
+  items: ShopOrderItem[]
+  totalAmount: number
+  paymentMethod: PaymentMethod
+  paymentStatus: 'pending' | 'paid'
+  status: ShopOrderStatus
+  createdAt: string
+  updatedAt?: string
+}
+
+export type StoreSettings = {
+  businessHours: string
+  defaultHourlyRate: number
+  defaultDailyRate: number
+  depositAmount: number
+  contactPhone: string
+  contactEmail: string
+  location: string
+  paymentOptions: PaymentMethod[]
+  rentalRules: string
+  cancellationPolicy: string
+}
+
+export const initialStoreSettings: StoreSettings = {
+  businessHours: '6:00 AM – 10:00 PM Daily',
+  defaultHourlyRate: 150,
+  defaultDailyRate: 450,
+  depositAmount: 500,
+  contactPhone: '+63 917 555 0142',
+  contactEmail: 'pickleball@rol-ems.ph',
+  location: 'ROL-EMS Resort & Sports Center, Davao City',
+  paymentOptions: ['GCash', 'Maya', 'Pay at Counter', 'Cash'],
+  rentalRules:
+    'Inspect your paddle upon pickup. Handle with care on and off court. Late returns incur ₱100/hour late fee; chipped/cracked equipment may incur repair/replacement deduction from the refundable security deposit.',
+  cancellationPolicy:
+    'Free cancellation at least 4 hours before your scheduled pickup time. Cancellations within 4 hours or no-shows forfeit the reservation fee.',
 }
 
 export const initialShopItems: ShopItem[] = [
-  { id: 'shp-001', name: 'Selkirk Vanguard Control', sport: 'Pickleball', category: 'rental', price: 150, stock: 5, brand: 'Selkirk', description: 'Premium carbon face rental paddle built for touch & dinking control.', badge: 'Rental', isRental: true },
-  { id: 'shp-002', name: 'Joola Perseus 3S', sport: 'Pickleball', category: 'rental', price: 200, stock: 4, brand: 'Joola', description: 'Ben Johns Edition · explosive pop for drives & smashes.', badge: 'Pro', isRental: true },
-  { id: 'shp-003', name: 'CRBN 1X 16mm Hybrid', sport: 'Pickleball', category: 'rental', price: 200, stock: 3, brand: 'CRBN', description: 'Raw carbon fiber surface for maximum topspin & slice.', isRental: true },
-  { id: 'shp-004', name: 'Franklin X-40 Outdoor Balls', sport: 'Pickleball', category: 'balls', price: 120, stock: 48, brand: 'Franklin', description: 'Official tournament ball · USA Pickleball approved. Sold per piece.' },
-  { id: 'shp-005', name: 'Dura Fast 40 Outdoor Balls', sport: 'Pickleball', category: 'balls', price: 130, stock: 30, brand: 'Dura', description: 'Crack-proof outdoor ball with 40-drilled holes for consistent flight.' },
-  { id: 'shp-006', name: 'Tourna Mega Tac Overgrip', sport: 'Pickleball', category: 'grip', price: 250, stock: 20, brand: 'Tourna', description: 'Ultra-tacky overgrip for maximum sweat absorption. 3-pack.' },
-  { id: 'shp-007', name: 'Edge Guard Tape Roll', sport: 'Pickleball', category: 'grip', price: 180, stock: 15, brand: 'Gearbox', description: 'Protects paddle edges from pops and cracks during play.' },
-  { id: 'shp-008', name: 'Lead Tape Kit', sport: 'Pickleball', category: 'accessory', price: 150, stock: 12, brand: 'Carbon', description: 'Customize paddle weight & balance. 1/4" lead tape roll.' },
+  { id: 'shp-001', name: 'Selkirk Vanguard Control', sport: 'Pickleball', category: 'rental', price: 150, stock: 5, brand: 'Selkirk', description: 'Premium carbon face rental paddle built for touch & dinking control.', badge: 'Rental', status: 'Active', isRental: true, createdAt: '2026-01-01T08:00:00.000Z' },
+  { id: 'shp-002', name: 'Joola Perseus 3S', sport: 'Pickleball', category: 'rental', price: 200, stock: 4, brand: 'Joola', description: 'Ben Johns Edition · explosive pop for drives & smashes.', badge: 'Pro', status: 'Active', isRental: true, createdAt: '2026-01-02T08:00:00.000Z' },
+  { id: 'shp-003', name: 'CRBN 1X 16mm Hybrid', sport: 'Pickleball', category: 'rental', price: 200, stock: 3, brand: 'CRBN', description: 'Raw carbon fiber surface for maximum topspin & slice.', status: 'Active', isRental: true, createdAt: '2026-01-03T08:00:00.000Z' },
+  { id: 'shp-004', name: 'Franklin X-40 Outdoor Balls', sport: 'Pickleball', category: 'balls', price: 120, stock: 48, brand: 'Franklin', description: 'Official tournament ball · USA Pickleball approved. Sold per piece.', status: 'Active', createdAt: '2026-01-04T08:00:00.000Z' },
+  { id: 'shp-005', name: 'Dura Fast 40 Outdoor Balls', sport: 'Pickleball', category: 'balls', price: 130, stock: 30, brand: 'Dura', description: 'Crack-proof outdoor ball with 40-drilled holes for consistent flight.', status: 'Active', createdAt: '2026-01-05T08:00:00.000Z' },
+  { id: 'shp-006', name: 'Tourna Mega Tac Overgrip', sport: 'Pickleball', category: 'grip', price: 250, stock: 20, brand: 'Tourna', description: 'Ultra-tacky overgrip for maximum sweat absorption. 3-pack.', status: 'Active', createdAt: '2026-01-06T08:00:00.000Z' },
+  { id: 'shp-007', name: 'Edge Guard Tape Roll', sport: 'Pickleball', category: 'grip', price: 180, stock: 15, brand: 'Gearbox', description: 'Protects paddle edges from pops and cracks during play.', status: 'Active', createdAt: '2026-01-07T08:00:00.000Z' },
+  { id: 'shp-008', name: 'Lead Tape Kit', sport: 'Pickleball', category: 'accessory', price: 150, stock: 12, brand: 'Carbon', description: 'Customize paddle weight & balance. 1/4" lead tape roll.', status: 'Active', createdAt: '2026-01-08T08:00:00.000Z' },
 ]
 
 // ─── AI Open Play Queue Types ─────────────────────────────────────────────────
+
+export const QUEUE_SKILL_LEVELS = ['Beginner', 'Intermediate', 'Advanced', 'Pro'] as const
+export type QueueSkillLevel = typeof QUEUE_SKILL_LEVELS[number]
+export type QueuePairingMode = 'fixed' | 'mix'
+
+export type QueueSettings = {
+  pairingMode: QueuePairingMode
+  courtCount: number
+  pointsToWin: number
+  winByTwo: boolean
+  balanceByLevel: boolean
+}
 
 export type AIQueuePlayer = {
   id: string
   name: string
   sport: SportType
+  skillLevel?: QueueSkillLevel
   wins: number
   losses: number
+  pointsFor?: number
+  pointsAgainst?: number
   points?: number
   gamesPlayed: number
   waitTimeMinutes: number
@@ -995,6 +1292,7 @@ export type QueueMatchup = {
   court: string
   date: string
   time: string
+  pairingMode?: QueuePairingMode
   status: 'waiting' | 'ready' | 'ongoing' | 'completed' | 'cancelled'
   pairA: {
     pairNumber: number
@@ -1010,6 +1308,7 @@ export type QueueMatchup = {
   team2Score: number
   winnerName?: string
   completedAt?: string
+  updatedAt?: string
 }
 
 export type OpponentHistoryRecord = {
@@ -1032,9 +1331,13 @@ export type LeaderboardPlayer = {
   rank: number
   id: string
   name: string
+  skillLevel?: QueueSkillLevel
   matches: number
   wins: number
   losses: number
+  pointsFor?: number
+  pointsAgainst?: number
+  pointDiff?: number
   points: number
   winRate: number
   rating?: number
@@ -1169,7 +1472,7 @@ export const initialMiniMatches: MiniMatch[] = [
   {
     id: 'mm-101',
     sport: 'Pickleball',
-    court: 'Court 1',
+    court: 'Before',
     player1: 'Carlos Mendoza',
     player2: 'Ana Lopez',
     player3: 'David Kim',
@@ -1182,7 +1485,7 @@ export const initialMiniMatches: MiniMatch[] = [
   {
     id: 'mm-102',
     sport: 'Pickleball',
-    court: 'Court 2',
+    court: 'Patience',
     player1: 'Mark Rivera',
     player2: 'Sofia Reyes',
     player3: 'Juan Rivera',
@@ -1195,7 +1498,7 @@ export const initialMiniMatches: MiniMatch[] = [
   {
     id: 'mm-103',
     sport: 'Pickleball',
-    court: 'Court 3',
+    court: 'Power',
     player1: 'Pedro Cruz',
     player2: 'Jenny Aquino',
     player3: 'Remy Bautista',
@@ -1296,7 +1599,7 @@ export const initialLiveMatches: LiveMatchScore[] = [
     id: 'live-1',
     sport: 'Pickleball',
     matchTitle: 'Summer Smash 2026 — Semifinal 1',
-    court: 'Court 1 (Before)',
+    court: 'Before',
     team1Name: 'Santos & Rivera',
     team2Name: 'Delos Santos & Aquino',
     team1Players: ['Maria Santos', 'Juan Rivera'],
@@ -1324,7 +1627,7 @@ export const initialLiveMatches: LiveMatchScore[] = [
     id: 'live-2',
     sport: 'Pickleball',
     matchTitle: 'Summer Smash 2026 — Semifinal 2',
-    court: 'Court 2 (Patience)',
+    court: 'Patience',
     team1Name: 'Bautista & Garcia',
     team2Name: 'Lim & Pascual',
     team1Players: ['Remy Bautista', 'Chris Garcia'],

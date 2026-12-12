@@ -151,12 +151,17 @@ test('Public Open Play page provides player registration and identity verificati
   )
 })
 
-test('Admin Open Play page allows toggling registration, queue, and viewing session rosters', () => {
+test('Admin Open Play page allows toggling registration, queue, deleting sessions, and viewing rosters', () => {
   const page = fs.readFileSync('app/admin/open-play/page.tsx', 'utf8')
+  const ctx = fs.readFileSync('context/PickleballContext.tsx', 'utf8')
+  const svc = fs.readFileSync('lib/pickleball/service.ts', 'utf8')
   return (
     page.includes('toggleRegistration') &&
     page.includes('toggleQueue') &&
-    page.includes('openPlaySessions')
+    page.includes('deleteOpenPlaySession') &&
+    page.includes('openPlaySessions') &&
+    ctx.includes("method: 'DELETE'") &&
+    svc.includes('prisma.pickleballOpenPlaySession.deleteMany')
   )
 })
 
@@ -175,11 +180,13 @@ test('Context provides full queue lifecycle: add, remove, move up/down, status u
   )
 })
 
-test('Public Tournament Queue page visualizes queue positions, on-deck list, and courts', () => {
+test('Public Tournament Queue page visualizes queue positions, Now Playing courts, and Up Next list', () => {
   const page = fs.readFileSync('app/pickleball/tournament/queue/page.tsx', 'utf8')
   return (
     page.includes('aiQueuePlayers') &&
-    page.includes('nextPlayers') &&
+    page.includes('waitingPlayers') &&
+    page.includes('ongoingMatches') &&
+    page.includes('upNextMatches') &&
     page.includes('filteredPlayers')
   )
 })
@@ -193,8 +200,8 @@ test('Pairs Management allows assigning pairs in Admin and displaying pairs in U
   const adminQueue = fs.readFileSync('app/admin/queue/page.tsx', 'utf8')
   const userPairs = fs.readFileSync('app/pickleball/tournament/pairs/page.tsx', 'utf8')
   return (
-    adminQueue.includes('handleExecuteShufflePairs') &&
-    adminQueue.includes('handleUpdatePairPlayer') &&
+    adminQueue.includes('handleShufflePartners') &&
+    adminQueue.includes('handleSetFixedTeam') &&
     userPairs.includes('pairedGroups') &&
     userPairs.includes('unpairedPlayers')
   )
@@ -806,41 +813,41 @@ test('PickleballContext implements queue pairs, matchmaking, opponent history, a
   )
 })
 
-test('Admin Pickleball Queue Dashboard organizes into 6 dedicated queue and matchmaking tabs', () => {
+test('Admin Pickleball Queue Dashboard organizes into 3 streamlined tabs (Players | Queue | Leaderboard)', () => {
   const queuePage = fs.readFileSync('app/admin/queue/page.tsx', 'utf8')
   return (
-    queuePage.includes('1. Player Queue') &&
-    queuePage.includes('2. Shuffle Pairs') &&
-    queuePage.includes('3. Shuffle Opponents') &&
-    queuePage.includes('4. Match Management') &&
-    queuePage.includes('5. Match History') &&
-    queuePage.includes('6. Leaderboard (Top 1–100)')
+    queuePage.includes("label: 'Players'") &&
+    queuePage.includes("label: 'Queue'") &&
+    queuePage.includes("label: 'Leaderboard'") &&
+    queuePage.includes('Fixed Pairing') &&
+    queuePage.includes('Mix Pairing') &&
+    queuePage.includes('Generate Next Match')
   )
 })
 
-test('Admin Pickleball Queue Dashboard features Confirmation Dialogs and green success feedback', () => {
+test('Admin Pickleball Queue Dashboard features Confirmation Dialogs, Score Editing, and green success feedback', () => {
   const queuePage = fs.readFileSync('app/admin/queue/page.tsx', 'utf8')
   return (
     queuePage.includes('confirmationModal') &&
-    queuePage.includes('handleConfirmSavePairs') &&
-    queuePage.includes('handleConfirmSaveMatchups') &&
-    queuePage.includes('handleConfirmMatchScore') &&
+    queuePage.includes('handleSaveInlineScore') &&
+    queuePage.includes('handleSaveModalScore') &&
+    queuePage.includes('handleShuffleOpponents') &&
     queuePage.includes('CheckCircle2')
   )
 })
 
-test('User Dashboard is Display-Only with view switcher, rankings, matchups, and zero admin controls', () => {
+test('User Dashboard is Display-Only with 3 clean tabs, rankings, matchups, and zero admin controls', () => {
   const userPage = fs.readFileSync('app/pickleball/tournament/queue/page.tsx', 'utf8')
   return (
     userPage.includes('activeViewTab') &&
-    userPage.includes('Queue Roster') &&
-    userPage.includes('Active Pairs') &&
-    userPage.includes('Match Schedule & Opponents') &&
-    userPage.includes('Match Results & History') &&
-    userPage.includes('Leaderboard (Top 1–100)') &&
+    userPage.includes("label: 'Players'") &&
+    userPage.includes("label: 'Queue'") &&
+    userPage.includes("label: 'Leaderboard'") &&
     userPage.includes('Admin-Managed Queue') &&
-    !userPage.includes('Shuffle Pairs') &&
-    !userPage.includes('Shuffle Opponents')
+    !userPage.includes('Shuffle Partners') &&
+    !userPage.includes('Shuffle Opponents') &&
+    !userPage.includes('Generate Next Match') &&
+    !userPage.includes('Save Result')
   )
 })
 
@@ -849,13 +856,14 @@ test('User Dashboard is Display-Only with view switcher, rankings, matchups, and
 // ─────────────────────────────────────────────────────────────────────────────
 console.log('\n>>> MODULE W: SEPARATION OF OPEN PLAY & PICKLEBALL QUEUE <<<')
 
-test('Admin Open Play is dedicated ONLY to Court Availability Management and Drop-In Schedules', () => {
+test('Admin Open Play is dedicated to Drop-In Schedules and Open Play Settings (without redundant Court Availability)', () => {
   const openPlayPage = fs.readFileSync('app/admin/open-play/page.tsx', 'utf8')
   return (
-    openPlayPage.includes('Court Availability') &&
     openPlayPage.includes('Drop-In Schedules') &&
-    openPlayPage.includes('updateCourtOverrideStatus') &&
+    openPlayPage.includes('Open Play Settings') &&
     openPlayPage.includes('Go to Pickleball Queue') &&
+    !openPlayPage.includes('Set Court Availability:') &&
+    !openPlayPage.includes('updateCourtOverrideStatus') &&
     !openPlayPage.includes('Shuffle Pairs & Team Assignments') &&
     !openPlayPage.includes('Shuffle Opponents & Match Schedule')
   )
@@ -865,7 +873,7 @@ test('Admin Sidebar provides separate dedicated navigation for Open Play and Pic
   const sidebar = fs.readFileSync('components/admin/AdminSidebar.tsx', 'utf8')
   return (
     sidebar.includes('/admin/open-play') &&
-    sidebar.includes('Open Play (Court Availability)') &&
+    sidebar.includes('Open Play Schedules') &&
     sidebar.includes('/admin/queue') &&
     sidebar.includes('Pickleball Queue')
   )

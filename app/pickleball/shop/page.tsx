@@ -27,6 +27,7 @@ function ShopContent() {
 
   const {
     shopItems,
+    shopCategories,
     buyShopItem,
     paddles,
     paddleRentals,
@@ -54,8 +55,11 @@ function ShopContent() {
   const [checkoutQty, setCheckoutQty] = useState(1)
   const [customerName, setCustomerName] = useState('')
   const [customerContact, setCustomerContact] = useState('')
+  const [selectedVariant, setSelectedVariant] = useState('')
   const [merchPaymentMethod, setMerchPaymentMethod] = useState<'GCash' | 'Maya' | 'Cash' | 'Pay at Counter'>('GCash')
   const [checkoutMessage, setCheckoutMessage] = useState('')
+  const [checkoutSuccess, setCheckoutSuccess] = useState(false)
+  const [submittingMerch, setSubmittingMerch] = useState(false)
 
   // Paddle Rentals State
   const [selectedType, setSelectedType] = useState<string>('All')
@@ -73,8 +77,9 @@ function ShopContent() {
 
   const paddleTypes = ['All', 'Control', 'Power', 'All-Around', 'Spin', 'Precision']
 
-  // Filters
+  // Filters (hide Hidden/Archived products from customer shop)
   const filteredMerch = shopItems.filter((item) => {
+    if ((item.status || 'Active') !== 'Active') return false
     const matchesCat = selectedCategory === 'all' || item.category === selectedCategory
     const matchesSearch =
       item.name.toLowerCase().includes(merchSearch.toLowerCase()) ||
@@ -92,22 +97,37 @@ function ShopContent() {
   })
 
   // Handlers
-  const handleMerchCheckout = (e: React.FormEvent) => {
+  const handleMerchCheckout = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!activeItem) return
+    if (!activeItem || submittingMerch) return
 
-    const result = buyShopItem(activeItem.id, checkoutQty)
-    if (result.success) {
-      setCheckoutMessage(`Order Confirmed! ${result.message}`)
-      setTimeout(() => {
-        setActiveItem(null)
-        setCheckoutMessage('')
-        setCheckoutQty(1)
-        setCustomerName('')
-        setCustomerContact('')
-      }, 2500)
-    } else {
-      setCheckoutMessage(result.message)
+    setSubmittingMerch(true)
+    setCheckoutMessage('')
+    try {
+      const result = await buyShopItem(activeItem.id, checkoutQty, {
+        customerName: customerName.trim(),
+        customerPhone: customerContact.trim(),
+        paymentMethod: merchPaymentMethod,
+        variant: selectedVariant || undefined,
+      })
+      if (result.success) {
+        setCheckoutSuccess(true)
+        setCheckoutMessage(`Order Confirmed! ${result.message}`)
+        setTimeout(() => {
+          setActiveItem(null)
+          setCheckoutMessage('')
+          setCheckoutSuccess(false)
+          setCheckoutQty(1)
+          setCustomerName('')
+          setCustomerContact('')
+          setSelectedVariant('')
+        }, 2500)
+      } else {
+        setCheckoutSuccess(false)
+        setCheckoutMessage(result.message)
+      }
+    } finally {
+      setSubmittingMerch(false)
     }
   }
 
@@ -387,44 +407,6 @@ function ShopContent() {
               </div>
             </div>
 
-            {/* Active Rentals on Court */}
-            {activeRentalsCount > 0 && (
-              <div className="border border-[#222222]/15 bg-[#FDFBF7] p-6 shadow-xs">
-                <div className="flex items-center justify-between border-b border-[#222222]/10 pb-3 mb-4">
-                  <div>
-                    <h2 className="font-serif text-xl text-[#1E5336]">Active Rentals On Court</h2>
-                    <p className="mt-1 text-xs text-[#6B756B]">Paddles currently deployed for court games or reserved</p>
-                  </div>
-                  <span className="text-[10px] uppercase tracking-[0.14em] text-[#1E5336] font-bold bg-[#1E5336]/10 px-2.5 py-1">
-                    {activeRentalsCount} In Play
-                  </span>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {paddleRentals
-                    .filter((r) => r.status === 'Active' || r.status === 'Reserved')
-                    .map((rental) => (
-                      <div key={rental.id} className="border border-[#222222]/10 bg-white p-3.5 flex flex-col justify-between">
-                        <div>
-                          <div className="flex justify-between items-start mb-1">
-                            <span className="font-mono text-[10px] font-bold text-[#E1A728]">Ref #{rental.id}</span>
-                            <span className="text-[9px] uppercase font-bold px-2 py-0.5 bg-blue-50 text-blue-800 border border-blue-200">
-                              {rental.status}
-                            </span>
-                          </div>
-                          <h4 className="font-bold text-xs text-[#1E5336]">{rental.paddleName}</h4>
-                          <p className="text-[11px] text-[#222222] mt-0.5">Renter: <strong>{rental.renterName}</strong></p>
-                          <p className="text-[10px] text-[#6B756B] mt-0.5">{rental.courtOrSession || rental.attachedToType}</p>
-                        </div>
-                        <div className="mt-2 pt-2 border-t border-[#222222]/5 flex justify-between items-center text-[10px] text-[#6B756B]">
-                          <span>Duration: {rental.duration}</span>
-                          <span className="font-bold text-[#1E5336]">₱{rental.totalPrice}</span>
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              </div>
-            )}
-
             {/* Detailed Equipment Specifications Cards */}
             <div>
               <div className="flex items-center justify-between mb-4">
@@ -523,22 +505,27 @@ function ShopContent() {
               </div>
 
               <div className="mt-4 flex flex-wrap gap-2 border-t border-[#222222]/10 pt-4">
-                {[
-                  { id: 'all', label: 'All Items' },
-                  { id: 'grip', label: 'Overgrips & Tapes' },
-                  { id: 'balls', label: 'Tournament Balls' },
-                  { id: 'accessory', label: 'Maintenance & Gear' },
-                ].map((cat) => (
+                <button
+                  onClick={() => setSelectedCategory('all')}
+                  className={`border px-3.5 py-1.5 text-[10px] uppercase tracking-[0.14em] font-bold transition ${
+                    selectedCategory === 'all'
+                      ? 'border-[#1E5336] bg-[#1E5336] text-[#FDFBF7]'
+                      : 'border-[#222222]/20 bg-[#FDFBF7] text-[#6B756B] hover:border-[#222222]/40'
+                  }`}
+                >
+                  All Items
+                </button>
+                {shopCategories.map((cat) => (
                   <button
                     key={cat.id}
-                    onClick={() => setSelectedCategory(cat.id as any)}
+                    onClick={() => setSelectedCategory(cat.slug)}
                     className={`border px-3.5 py-1.5 text-[10px] uppercase tracking-[0.14em] font-bold transition ${
-                      selectedCategory === cat.id
+                      selectedCategory === cat.slug
                         ? 'border-[#1E5336] bg-[#1E5336] text-[#FDFBF7]'
                         : 'border-[#222222]/20 bg-[#FDFBF7] text-[#6B756B] hover:border-[#222222]/40'
                     }`}
                   >
-                    {cat.label}
+                    {cat.name}
                   </button>
                 ))}
               </div>
@@ -547,8 +534,12 @@ function ShopContent() {
             {/* Merchandise Product Cards Grid */}
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {filteredMerch.map((item) => {
-                const isLowStock = item.stock <= 5 && item.stock > 0
+                const threshold = item.lowStockThreshold ?? 5
+                const isLowStock = item.stock <= threshold && item.stock > 0
                 const isOutOfStock = item.stock === 0
+                const hasSale = item.salePrice !== undefined && item.salePrice > 0 && item.salePrice < item.price
+                const unitPrice = hasSale ? item.salePrice! : item.price
+                const thumbUrl = item.imageUrl || (Array.isArray(item.photos) ? item.photos[0] : undefined)
 
                 return (
                   <div
@@ -556,6 +547,15 @@ function ShopContent() {
                     className="flex flex-col justify-between border border-[#222222]/10 bg-[#FDFBF7] p-5 transition hover:border-[#1E5336]"
                   >
                     <div>
+                      {thumbUrl && (
+                        <div className="mb-3 overflow-hidden border border-[#222222]/10 bg-white">
+                          <img
+                            src={thumbUrl}
+                            alt={item.name}
+                            className="h-36 w-full object-cover"
+                          />
+                        </div>
+                      )}
                       <div className="flex items-center justify-between">
                         <span className="border border-[#1E5336]/20 px-2 py-0.5 text-[9px] uppercase tracking-[0.12em] font-bold text-[#1E5336]">
                           Pickleball Pro
@@ -575,7 +575,14 @@ function ShopContent() {
                     <div className="mt-6 border-t border-[#222222]/10 pt-4">
                       <div className="flex items-center justify-between">
                         <div>
-                          <span className="font-serif text-2xl text-[#1E5336]">₱{item.price}</span>
+                          {hasSale ? (
+                            <div className="flex items-baseline gap-1.5">
+                              <span className="font-serif text-2xl text-rose-700">₱{unitPrice}</span>
+                              <span className="text-xs line-through text-[#6B756B]">₱{item.price}</span>
+                            </div>
+                          ) : (
+                            <span className="font-serif text-2xl text-[#1E5336]">₱{item.price}</span>
+                          )}
                           <span className="block text-[10px] text-[#6B756B]">{item.isRental ? '/ session' : 'per unit'}</span>
                         </div>
 
@@ -598,7 +605,13 @@ function ShopContent() {
 
                       <button
                         disabled={isOutOfStock}
-                        onClick={() => setActiveItem(item)}
+                        onClick={() => {
+                          setActiveItem(item)
+                          setCheckoutQty(1)
+                          setSelectedVariant(item.variants?.[0] || '')
+                          setCheckoutMessage('')
+                          setCheckoutSuccess(false)
+                        }}
                         className={`mt-4 w-full py-2.5 text-[10px] uppercase tracking-[0.16em] font-bold transition ${
                           isOutOfStock
                             ? 'bg-[#222222]/10 text-[#6B756B] cursor-not-allowed'
@@ -813,7 +826,13 @@ function ShopContent() {
             </div>
 
             {checkoutMessage && (
-              <div className="my-3 border border-[#1E5336]/20 bg-[#F3F0EC] p-3 text-xs font-bold text-[#1E5336]">
+              <div
+                className={`my-3 border p-3 text-xs font-bold ${
+                  checkoutSuccess
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                    : 'border-rose-300 bg-rose-50 text-rose-900'
+                }`}
+              >
                 {checkoutMessage}
               </div>
             )}
@@ -822,8 +841,29 @@ function ShopContent() {
               <div className="border border-[#222222]/10 bg-[#F3F0EC] p-4">
                 <p className="text-[10px] uppercase tracking-[0.14em] text-[#1E5336] font-bold">{activeItem.brand}</p>
                 <p className="font-serif text-lg text-[#1E5336]">{activeItem.name}</p>
-                <p className="mt-1 font-bold text-[#1E5336]">₱{activeItem.price} each</p>
+                <p className="mt-1 font-bold text-[#1E5336]">
+                  ₱{activeItem.salePrice && activeItem.salePrice > 0 && activeItem.salePrice < activeItem.price ? activeItem.salePrice : activeItem.price} each
+                </p>
               </div>
+
+              {activeItem.variants && activeItem.variants.length > 0 && (
+                <div>
+                  <label className="block text-[10px] uppercase tracking-[0.14em] text-[#6B756B] font-bold">
+                    Variant / Option
+                  </label>
+                  <select
+                    value={selectedVariant}
+                    onChange={(e) => setSelectedVariant(e.target.value)}
+                    className="mt-2 w-full border border-[#222222]/20 bg-transparent px-3 py-3 text-sm outline-none focus:border-[#1E5336]"
+                  >
+                    {activeItem.variants.map((v) => (
+                      <option key={v} value={v}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div>
                 <label className="block text-[10px] uppercase tracking-[0.14em] text-[#6B756B] font-bold">Quantity</label>
@@ -847,13 +887,25 @@ function ShopContent() {
               </div>
 
               <div>
-                <label className="block text-[10px] uppercase tracking-[0.14em] text-[#6B756B] font-bold">Customer Name</label>
+                <label className="block text-[10px] uppercase tracking-[0.14em] text-[#6B756B] font-bold">Customer Name *</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Juan Rivera"
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
+                  className="mt-2 w-full border border-[#222222]/20 bg-transparent px-3 py-3 text-sm outline-none focus:border-[#1E5336]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] uppercase tracking-[0.14em] text-[#6B756B] font-bold">Mobile / Contact Number *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. 0917 123 4567"
+                  value={customerContact}
+                  onChange={(e) => setCustomerContact(e.target.value)}
                   className="mt-2 w-full border border-[#222222]/20 bg-transparent px-3 py-3 text-sm outline-none focus:border-[#1E5336]"
                 />
               </div>
@@ -874,14 +926,17 @@ function ShopContent() {
 
               <div className="flex items-center justify-between border-t border-[#222222]/10 pt-3">
                 <span className="font-bold text-[#6B756B]">Total Payable:</span>
-                <span className="font-serif text-2xl text-[#1E5336]">₱{activeItem.price * checkoutQty}</span>
+                <span className="font-serif text-2xl text-[#1E5336]">
+                  ₱{(activeItem.salePrice && activeItem.salePrice > 0 && activeItem.salePrice < activeItem.price ? activeItem.salePrice : activeItem.price) * checkoutQty}
+                </span>
               </div>
 
               <button
                 type="submit"
-                className="w-full bg-[#1E5336] py-3 text-[10px] uppercase tracking-[0.16em] font-bold text-[#FDFBF7] hover:bg-[#153d27]"
+                disabled={submittingMerch}
+                className="w-full bg-[#1E5336] py-3 text-[10px] uppercase tracking-[0.16em] font-bold text-[#FDFBF7] hover:bg-[#153d27] disabled:opacity-50"
               >
-                Confirm Order & Pay
+                {submittingMerch ? 'Placing Order...' : 'Confirm Order & Pay'}
               </button>
             </form>
           </div>

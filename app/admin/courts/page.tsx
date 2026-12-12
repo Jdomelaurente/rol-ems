@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { courts as defaultCourts, type CourtStatus } from '@/lib/data'
+import { courts as defaultCourts, isSamePickleballCourt, type CourtStatus } from '@/lib/data'
 import { usePickleball } from '@/context/PickleballContext'
 import { calculateEndTime, getReservationCountdown, parseTimeToMinutes, toIso } from '@/lib/booking-overlap'
 import { ArrowLeft, Calendar, Clock, User, ShieldAlert, CheckCircle, Wrench, PlayCircle, Lock } from 'lucide-react'
@@ -51,15 +51,12 @@ export default function AdminCourtsPage() {
 
             // Filter reservations for this court & date
             const courtReservations = reservations.filter((r) => {
-              const rCourt = r.court.toLowerCase().trim()
-              const matchesCourt = rCourt === courtNameClean || rCourt.includes(courtNameClean) || courtNameClean.includes(rCourt)
-              return matchesCourt && r.date === selectedDate && r.bookingStatus !== 'cancelled'
+              return isSamePickleballCourt(r.court, court.name) && r.date === selectedDate && r.bookingStatus !== 'cancelled'
             }).sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time))
 
             // Open play session for this court & date
             const openPlaySession = openPlaySessions.find((s) => {
-              const sCourt = s.court.toLowerCase().trim()
-              return (sCourt === courtNameClean || sCourt.includes(courtNameClean)) && s.date === selectedDate && s.status !== 'cancelled'
+              return isSamePickleballCourt(s.court, court.name) && s.date === selectedDate && s.status !== 'cancelled'
             })
 
             // Determine active/ongoing or next upcoming reservation

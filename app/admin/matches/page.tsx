@@ -302,9 +302,9 @@ export default function AdminMatchesPage() {
             className="px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
           >
             <option value="all">All Courts</option>
-            <option value="court-1">Court 1</option>
-            <option value="court-2">Court 2</option>
-            <option value="court-3">Court 3</option>
+            <option value="court-1">Before</option>
+            <option value="court-2">Patience</option>
+            <option value="court-3">Power</option>
           </select>
           <select
             value={filterStatus}

@@ -35,7 +35,7 @@ export default function PairsPublicBoardPage() {
 
         return {
           pairNumber: qp.pairNumber,
-          court: qp.court || 'Court 1',
+          court: qp.court || 'Before',
           status: qp.status,
           players: [
             { id: p1?.id || 'p1', name: qp.player1, wins: p1?.wins || 0, losses: p1?.losses || 0 },

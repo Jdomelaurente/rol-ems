@@ -146,7 +146,7 @@ export default function AdminDashboardPage() {
             href="/admin/open-play"
             className="border border-[#1E5336]/30 bg-white px-3 py-1.5 text-xs font-bold text-[#1E5336] hover:bg-[#1E5336] hover:text-white transition"
           >
-            Open Play (Courts)
+            Open Play Schedules
           </Link>
           <Link
             href="/admin/queue"
@@ -171,6 +171,18 @@ export default function AdminDashboardPage() {
             className="border border-[#1E5336]/30 bg-white px-3 py-1.5 text-xs font-bold text-[#1E5336] hover:bg-[#1E5336] hover:text-white transition"
           >
             Paddle Rentals
+          </Link>
+          <Link
+            href="/admin/shop"
+            className="border border-[#1E5336]/30 bg-white px-3 py-1.5 text-xs font-bold text-[#1E5336] hover:bg-[#1E5336] hover:text-white transition"
+          >
+            Pro Shop &amp; Orders
+          </Link>
+          <Link
+            href="/admin/events"
+            className="border border-[#1E5336]/30 bg-white px-3 py-1.5 text-xs font-bold text-[#1E5336] hover:bg-[#1E5336] hover:text-white transition"
+          >
+            Events &amp; Highlights
           </Link>
           <Link
             href="/admin/tournaments"

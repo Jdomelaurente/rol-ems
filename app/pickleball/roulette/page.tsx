@@ -1,98 +1,73 @@
 'use client'
 
-import React from 'react'
-import { usePickleball } from '@/context/PickleballContext'
+import React, { useEffect, useState } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import Navbar from '@/components/layout/Navbar'
-import { Dices, Clock, Sparkles } from 'lucide-react'
+import { ShieldAlert, ArrowLeft, Lock } from 'lucide-react'
 
-export default function RoulettePairingPage() {
-  const { rouletteResults } = usePickleball()
+export default function RestrictedRoulettePage() {
+  const router = useRouter()
+  const [checked, setChecked] = useState(false)
+  const [isAdmin, setIsAdmin] = useState(false)
 
-  const latestPair = rouletteResults.length > 0 ? rouletteResults[0] : null
+  useEffect(() => {
+    let active = true
+    fetch('/api/admin/me')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active) return
+        if (data?.authenticated && (data.user?.role === 'super_admin' || data.user?.role === 'owner' || data.user?.role === 'pickleball_admin' || data.user?.role === 'pickleball_staff')) {
+          setIsAdmin(true)
+          router.replace('/admin/roulette')
+        } else {
+          setIsAdmin(false)
+        }
+        setChecked(true)
+      })
+      .catch(() => {
+        if (active) setChecked(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [router])
 
   return (
     <div className="min-h-screen bg-[#F3F0EC] text-[#222222] pt-[64px] pb-16">
       <Navbar />
 
-      <section className="bg-[#FDFBF7] border-b border-[#222222]/10 px-6 py-10">
-        <div className="mx-auto max-w-7xl">
-          <p className="text-xs uppercase tracking-[0.18em] text-[#E1A728]">Matchmaking</p>
-          <h1 className="mt-2 font-serif text-4xl text-[#1E5336] sm:text-5xl">Roulette Pairings</h1>
-          <p className="mt-2 text-sm text-[#6B756B]">Unbiased tournament and open play partner allocation for all courts.</p>
-        </div>
-      </section>
-
-      <div className="mx-auto max-w-7xl px-6 py-8">
-        {latestPair && (
-          <div className="mb-8 border border-[#E1A728]/40 bg-[#FDFBF7] p-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <span className="text-[10px] uppercase tracking-[0.18em] text-[#E1A728] font-bold">
-                  <Sparkles size={12} className="mr-1 inline" /> Latest Official Matchup
-                </span>
-                <h3 className="mt-2 font-serif text-2xl text-[#1E5336] sm:text-3xl">
-                  {latestPair.playerA} <span className="mx-1 text-[#E1A728]">&</span> {latestPair.playerB}
-                </h3>
-                <p className="mt-1 text-xs text-[#6B756B]">{latestPair.bracketPlacement}</p>
-              </div>
-              <div className="text-right">
-                <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">
-                  <Clock size={12} /> Spun at {latestPair.timestamp}
-                </span>
-              </div>
-            </div>
+      <div className="mx-auto max-w-xl px-6 py-20">
+        <div className="border border-[#222222]/15 bg-[#FDFBF7] p-8 text-center shadow-sm">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#1E5336]/10 text-[#1E5336]">
+            {checked ? <ShieldAlert size={28} /> : <Lock size={28} />}
           </div>
-        )}
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#E1A728]">
+            Admin-Only Organization Tool
+          </p>
+          <h1 className="mt-2 font-serif text-3xl text-[#1E5336]">
+            {isAdmin ? 'Redirecting to Admin Roulette...' : 'Roulette Restricted to Administrators'}
+          </h1>
+          <p className="mt-3 text-xs leading-relaxed text-[#6B756B]">
+            Bracket and pair organization tools are managed exclusively inside the Admin Dashboard. Public players can view finalized brackets, match schedules, and standings on the Official Tournaments portal.
+          </p>
 
-        <div className="border border-[#222222]/15 bg-[#FDFBF7] p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#222222]/10 pb-4">
-            <div>
-              <p className="text-[10px] uppercase tracking-[0.18em] text-[#E1A728]">Pairing Log</p>
-              <h2 className="mt-1 font-serif text-xl text-[#1E5336]">Live Blind Pairings</h2>
-            </div>
-            <span className="border border-[#222222]/15 bg-[#FDFBF7] px-3 py-1 text-[10px] uppercase tracking-[0.14em] font-bold text-[#1E5336]">
-              {rouletteResults.length} {rouletteResults.length === 1 ? 'Pair' : 'Pairs'} Generated
-            </span>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link
+              href="/pickleball/tournaments"
+              className="inline-flex items-center gap-2 bg-[#1E5336] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#FDFBF7] hover:bg-[#153d27] transition"
+            >
+              <ArrowLeft size={14} /> View Official Tournaments
+            </Link>
+            {isAdmin && (
+              <Link
+                href="/admin/roulette"
+                className="inline-flex items-center gap-2 border border-[#1E5336] bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#1E5336] hover:bg-[#1E5336] hover:text-white transition"
+              >
+                Open Admin Roulette
+              </Link>
+            )}
           </div>
-
-          {rouletteResults.length === 0 ? (
-            <div className="py-16 text-center">
-              <Dices size={28} className="mx-auto text-[#E1A728] mb-3" />
-              <h4 className="font-serif text-lg text-[#1E5336]">No Pairings Generated Yet</h4>
-              <p className="mx-auto mt-1 max-w-md text-xs text-[#6B756B]">
-                Tournament directors spin the roulette before bracket matches. Generated pairings will appear here live.
-              </p>
-            </div>
-          ) : (
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-[#222222]/10 text-[10px] uppercase tracking-[0.14em] text-[#6B756B]">
-                    <th className="py-3">Pairing Duos</th>
-                    <th className="py-3">Sport</th>
-                    <th className="py-3">Bracket & Court</th>
-                    <th className="py-3 text-right">Timestamp</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#222222]/10">
-                  {rouletteResults.map((res) => (
-                    <tr key={res.id}>
-                      <td className="py-3 font-bold text-[#222222]">
-                        {res.playerA} <span className="mx-1 text-[#E1A728]">&</span> {res.playerB}
-                      </td>
-                      <td className="py-3">
-                        <span className="border border-[#1E5336]/20 px-2 py-0.5 text-[9px] uppercase tracking-[0.12em] font-bold text-[#1E5336]">
-                          {res.sport}
-                        </span>
-                      </td>
-                      <td className="py-3 font-bold text-[#222222]">{res.bracketPlacement}</td>
-                      <td className="py-3 text-right text-[10px] text-[#6B756B]">{res.timestamp}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
         </div>
       </div>
     </div>

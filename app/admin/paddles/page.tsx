@@ -20,6 +20,12 @@ export default function AdminPaddleManagementPage() {
   const [activeTab, setActiveTab] = useState<'inventory' | 'rentals' | 'maintenance'>('inventory')
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [editingPaddle, setEditingPaddle] = useState<Paddle | null>(null)
+  const [deletingPaddleTarget, setDeletingPaddleTarget] = useState<Paddle | null>(null)
+  const [quickEditPriceId, setQuickEditPriceId] = useState<string | null>(null)
+  const [quickPriceVal, setQuickPriceVal] = useState('')
+  const [quickEditStockId, setQuickEditStockId] = useState<string | null>(null)
+  const [quickStockVal, setQuickStockVal] = useState('')
+  const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
   const [returningRentalId, setReturningRentalId] = useState<string | null>(null)
 
@@ -62,58 +68,128 @@ export default function AdminPaddleManagementPage() {
     setIsAddModalOpen(true)
   }
 
-  const handleSavePaddle = (e: React.FormEvent) => {
+  const handleSavePaddle = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim() || !brand.trim()) return
-
-    if (editingPaddle) {
-      updatePaddle(editingPaddle.id, {
-        name,
-        brand,
-        model,
-        type,
-        price,
-        totalQuantity,
-        quantityAvailable: availability === 'Available' ? Math.min(totalQuantity, editingPaddle.quantityAvailable || 1) : 0,
-        condition,
-        availability,
-        notes,
-      })
-      setFeedback({
-        type: 'success',
-        message: `Paddle "${name}" updated successfully! Changes immediately synced to database and live user display.`,
-      })
-    } else {
-      addPaddle({
-        name,
-        brand,
-        model,
-        type,
-        price,
-        availability,
-        quantityAvailable: availability === 'Available' ? totalQuantity : 0,
-        totalQuantity,
-        rentalDuration: '2 Hours / Session',
-        condition,
-        notes,
-      })
-      setFeedback({
-        type: 'success',
-        message: `New paddle "${name}" added to catalog! Immediately visible on user display and booking options.`,
-      })
+    if (!name.trim() || !brand.trim()) {
+      setFeedback({ type: 'error', message: 'Paddle name and brand are required.' })
+      return
+    }
+    if (price <= 0) {
+      setFeedback({ type: 'error', message: 'Rental price must be greater than 0.' })
+      return
+    }
+    if (totalQuantity < 0) {
+      setFeedback({ type: 'error', message: 'Total quantity cannot be negative.' })
+      return
     }
 
-    setIsAddModalOpen(false)
+    setSaving(true)
+    try {
+      if (editingPaddle) {
+        const res = await updatePaddle(editingPaddle.id, {
+          name,
+          brand,
+          model,
+          type,
+          price,
+          totalQuantity,
+          quantityAvailable: availability === 'Available' ? Math.min(totalQuantity, editingPaddle.quantityAvailable || 1) : 0,
+          condition,
+          availability,
+          notes,
+        })
+        if (!res.success) {
+          setFeedback({ type: 'error', message: res.error || `Failed to update "${name}".` })
+          return
+        }
+        setFeedback({
+          type: 'success',
+          message: `Paddle "${name}" updated successfully! Changes synced to database and live user display.`,
+        })
+      } else {
+        const res = await addPaddle({
+          name,
+          brand,
+          model,
+          type,
+          price,
+          availability,
+          quantityAvailable: availability === 'Available' ? totalQuantity : 0,
+          totalQuantity,
+          rentalDuration: '2 Hours / Session',
+          condition,
+          notes,
+        })
+        if (!res.success) {
+          setFeedback({ type: 'error', message: res.error || `Failed to add "${name}".` })
+          return
+        }
+        setFeedback({
+          type: 'success',
+          message: `New paddle "${name}" added to catalog! Immediately visible on user display and booking options.`,
+        })
+      }
+
+      setIsAddModalOpen(false)
+    } finally {
+      setSaving(false)
+    }
   }
 
-  const handleDeletePaddle = (paddle: Paddle) => {
-    if (confirm(`Are you sure you want to delete "${paddle.name}"? This will permanently remove it from database and user display.`)) {
-      deletePaddle(paddle.id)
-      setFeedback({
-        type: 'success',
-        message: `Paddle "${paddle.name}" deleted from inventory and user display.`,
-      })
+  const handleConfirmDeletePaddle = async () => {
+    if (!deletingPaddleTarget) return
+    setSaving(true)
+    try {
+      const res = await deletePaddle(deletingPaddleTarget.id)
+      if (!res.success) {
+        setFeedback({
+          type: 'error',
+          message: res.error || `Failed to delete "${deletingPaddleTarget.name}".`,
+        })
+      } else {
+        setFeedback({
+          type: 'success',
+          message: `Paddle "${deletingPaddleTarget.name}" deleted from inventory and user display.`,
+        })
+      }
+      setDeletingPaddleTarget(null)
+    } finally {
+      setSaving(false)
     }
+  }
+
+  const handleQuickSavePrice = async (paddle: Paddle) => {
+    const val = Number(quickPriceVal)
+    if (!Number.isFinite(val) || val <= 0) {
+      setFeedback({ type: 'error', message: 'Price must be greater than 0.' })
+      return
+    }
+    const res = await updatePaddle(paddle.id, { price: val, hourlyRate: val })
+    if (!res.success) {
+      setFeedback({ type: 'error', message: res.error || 'Failed to update paddle price.' })
+      return
+    }
+    setQuickEditPriceId(null)
+    setFeedback({ type: 'success', message: `Updated price for "${paddle.name}" to ₱${val}.` })
+  }
+
+  const handleQuickSaveStock = async (paddle: Paddle) => {
+    const val = Math.floor(Number(quickStockVal))
+    if (!Number.isFinite(val) || val < 0) {
+      setFeedback({ type: 'error', message: 'Stock cannot be negative.' })
+      return
+    }
+    const res = await updatePaddle(paddle.id, {
+      totalQuantity: val,
+      quantityAvailable: val,
+      availability: val === 0 ? 'Unavailable' : 'Available',
+    })
+    if (!res.success) {
+      setFeedback({ type: 'error', message: res.error || 'Failed to update paddle stock.' })
+      return
+    }
+    setQuickEditStockId(null)
+    setFeedback({ type: 'success', message: `Updated stock for "${paddle.name}" to ${val}.` })
   }
 
   const handleReturnRental = async (rental: PaddleRental) => {
@@ -135,11 +211,15 @@ export default function AdminPaddleManagementPage() {
     }
   }
 
-  const handleRestoreFromMaintenance = (paddle: Paddle) => {
-    updatePaddle(paddle.id, {
+  const handleRestoreFromMaintenance = async (paddle: Paddle) => {
+    const res = await updatePaddle(paddle.id, {
       availability: 'Available',
       quantityAvailable: paddle.totalQuantity,
     })
+    if (!res.success) {
+      setFeedback({ type: 'error', message: res.error || 'Failed to restore paddle.' })
+      return
+    }
     setFeedback({
       type: 'success',
       message: `Paddle "${paddle.name}" restored to Available with ${paddle.totalQuantity} units in stock. Live on user display!`,
@@ -270,20 +350,93 @@ export default function AdminPaddleManagementPage() {
                           {paddle.type}
                         </span>
                       </td>
-                      <td className="p-3 text-right font-mono font-bold text-[#1E5336]">₱{paddle.price}</td>
+                      <td className="p-3 text-right font-mono font-bold text-[#1E5336]">
+                        {quickEditPriceId === paddle.id ? (
+                          <div className="inline-flex items-center gap-1">
+                            <input
+                              type="number"
+                              min="1"
+                              value={quickPriceVal}
+                              onChange={(e) => setQuickPriceVal(e.target.value)}
+                              className="w-16 border border-[#1E5336] bg-white px-1.5 py-0.5 text-xs outline-none"
+                            />
+                            <button
+                              onClick={() => handleQuickSavePrice(paddle)}
+                              className="bg-[#1E5336] px-1.5 py-0.5 text-[10px] text-white"
+                            >
+                              Save
+                            </button>
+                            <button
+                              onClick={() => setQuickEditPriceId(null)}
+                              className="border border-[#222222]/20 px-1.5 py-0.5 text-[10px]"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => {
+                              setQuickEditPriceId(paddle.id)
+                              setQuickPriceVal(String(paddle.price))
+                            }}
+                            title="Click to quick edit price"
+                            className="inline-flex items-center gap-1 hover:underline"
+                          >
+                            ₱{paddle.price} <Edit size={11} className="text-[#6B756B]" />
+                          </button>
+                        )}
+                      </td>
                       <td className="p-3 text-center font-bold">
-                        {paddle.quantityAvailable} / {paddle.totalQuantity}
+                        {quickEditStockId === paddle.id ? (
+                          <div className="inline-flex items-center gap-1">
+                            <input
+                              type="number"
+                              min="0"
+                              value={quickStockVal}
+                              onChange={(e) => setQuickStockVal(e.target.value)}
+                              className="w-14 border border-[#1E5336] bg-white px-1.5 py-0.5 text-xs outline-none"
+                            />
+                            <button
+                              onClick={() => handleQuickSaveStock(paddle)}
+                              className="bg-[#1E5336] px-1.5 py-0.5 text-[10px] text-white"
+                            >
+                              Save
+                            </button>
+                            <button
+                              onClick={() => setQuickEditStockId(null)}
+                              className="border border-[#222222]/20 px-1.5 py-0.5 text-[10px]"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => {
+                              setQuickEditStockId(paddle.id)
+                              setQuickStockVal(String(paddle.totalQuantity))
+                            }}
+                            title="Click to quick edit total stock"
+                            className="inline-flex items-center gap-1 hover:underline"
+                          >
+                            {paddle.quantityAvailable} / {paddle.totalQuantity}{' '}
+                            <Edit size={11} className="text-[#6B756B]" />
+                          </button>
+                        )}
                       </td>
                       <td className="p-3 text-center">
                         <select
                           value={paddle.availability}
-                          onChange={(e) => {
+                          onChange={async (e) => {
                             const newStatus = e.target.value as PaddleStatus
                             const newQty = newStatus === 'Available' ? paddle.totalQuantity : 0
-                            updatePaddle(paddle.id, {
+                            const res = await updatePaddle(paddle.id, {
                               availability: newStatus,
                               quantityAvailable: newQty,
                             })
+                            if (!res.success) {
+                              setFeedback({ type: 'error', message: res.error || 'Failed to update paddle status.' })
+                              return
+                            }
                             setFeedback({
                               type: 'success',
                               message: `"${paddle.name}" status changed to "${newStatus}" (Stock: ${newQty}/${paddle.totalQuantity}). Instantly synced to user display!`,
@@ -309,7 +462,7 @@ export default function AdminPaddleManagementPage() {
                             <Edit size={14} />
                           </button>
                           <button
-                            onClick={() => handleDeletePaddle(paddle)}
+                            onClick={() => setDeletingPaddleTarget(paddle)}
                             className="p-1.5 border border-rose-200 text-rose-600 hover:bg-rose-600 hover:text-white rounded transition"
                             title="Delete Paddle"
                           >
@@ -619,12 +772,39 @@ export default function AdminPaddleManagementPage() {
                 </button>
                 <button
                   type="submit"
-                  className="bg-[#1E5336] text-[#FDFBF7] px-5 py-2 font-bold uppercase tracking-wider hover:bg-[#153b26]"
+                  disabled={saving}
+                  className="bg-[#1E5336] text-[#FDFBF7] px-5 py-2 font-bold uppercase tracking-wider hover:bg-[#153b26] disabled:opacity-50"
                 >
-                  Save Paddle
+                  {saving ? 'Saving...' : 'Save Paddle'}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {deletingPaddleTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-md border border-[#222222]/15 bg-[#FDFBF7] p-6 shadow-2xl space-y-4">
+            <h3 className="font-serif text-xl text-rose-800">Confirm Paddle Deletion</h3>
+            <p className="text-xs text-[#222222]">
+              Are you sure you want to delete <strong>{deletingPaddleTarget.name}</strong>? This will remove it from the inventory and customer booking catalog.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setDeletingPaddleTarget(null)}
+                className="border border-[#222222]/20 px-4 py-2 text-xs font-bold uppercase text-[#6B756B]"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConfirmDeletePaddle}
+                disabled={saving}
+                className="bg-rose-600 px-4 py-2 text-xs font-bold uppercase text-white hover:bg-rose-700"
+              >
+                {saving ? 'Deleting...' : 'Yes, Delete Paddle'}
+              </button>
+            </div>
           </div>
         </div>
       )}

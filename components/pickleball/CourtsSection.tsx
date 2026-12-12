@@ -1,9 +1,9 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { courts } from '@/lib/data'
+import { courts, isSamePickleballCourt } from '@/lib/data'
 import type { Court, OpenPlaySession } from '@/lib/data'
 import { usePickleball } from '@/context/PickleballContext'
 import PickleballCourtIllustration from '@/components/pickleball/PickleballCourtIllustration'
@@ -20,7 +20,6 @@ import {
   Clock,
   Wrench,
   Users,
-  ShieldCheck,
   CheckCircle2,
   ChevronDown,
   ExternalLink,
@@ -77,32 +76,11 @@ export default function CourtsSection({
     reservations = [],
     openPlaySessions = [],
     courtOverrides = {},
-    updateCourtOverrideStatus,
   } = usePickleball()
 
   const [viewScheduleId, setViewScheduleId] = useState<string | null>(null)
   const [isManageModalOpen, setIsManageModalOpen] = useState(false)
   const [manageReference, setManageReference] = useState('')
-
-  // Role-based staff / admin access detection
-  const [isAdmin, setIsAdmin] = useState(false)
-  const [adminUsername, setAdminUsername] = useState('')
-
-  useEffect(() => {
-    let mounted = true
-    fetch('/api/admin/me')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (mounted && data?.username) {
-          setIsAdmin(true)
-          setAdminUsername(data.username)
-        }
-      })
-      .catch(() => {})
-    return () => {
-      mounted = false
-    }
-  }, [])
 
   const now = new Date()
   const today = new Date()
@@ -136,57 +114,23 @@ export default function CourtsSection({
             <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
             Live Status ({todayIso})
           </div>
-
-          {isAdmin && (
-            <Link
-              href="/admin/courts"
-              className="flex items-center gap-1.5 rounded-none bg-[#1E5336] px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#FDFBF7] hover:bg-[#153d27] transition shadow-xs"
-            >
-              <ShieldCheck size={13} className="text-[#E1A728]" />
-              Admin Portal
-            </Link>
-          )}
         </div>
       </div>
 
-      {/* Staff banner if admin is authenticated */}
-      {isAdmin && (
-        <div className="rounded-none border border-[#1E5336]/30 bg-[#1E5336]/10 px-4 py-2.5 flex items-center justify-between text-xs text-[#1E5336]">
-          <span className="flex items-center gap-2 font-bold">
-            <ShieldCheck size={16} className="text-[#1E5336]" />
-            Staff / Admin Mode Active (Logged in as {adminUsername}). You can apply real-time status overrides below.
-          </span>
-          <Link
-            href="/admin/courts"
-            className="underline hover:text-[#153d27] uppercase text-[10px] tracking-[0.14em]"
-          >
-            Open Full Admin Panel →
-          </Link>
-        </div>
-      )}
-
-      {/* 3 Courts Grid: Court 1, Court 2, Court 3 */}
+      {/* 3 Courts Grid: Before, Patience, Power */}
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {courts.map((court) => {
-          const courtNameClean = court.name.toLowerCase().trim()
-
           // Filter active reservations for this court
           const courtRes = reservations
             .filter((r) => {
-              const rCourt = r.court.toLowerCase().trim()
-              const matches =
-                rCourt === courtNameClean ||
-                rCourt.includes(courtNameClean) ||
-                courtNameClean.includes(rCourt)
-              return matches && r.bookingStatus !== 'cancelled'
+              return isSamePickleballCourt(r.court, court.name) && r.bookingStatus !== 'cancelled'
             })
             .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time))
 
           // Open Play session for this court & date
           const activeOpenPlay = openPlaySessions.find((s) => {
-            const sCourt = s.court.toLowerCase().trim()
             return (
-              (sCourt === courtNameClean || sCourt.includes(courtNameClean)) &&
+              isSamePickleballCourt(s.court, court.name) &&
               s.date === todayIso &&
               s.status !== 'cancelled'
             )
@@ -387,28 +331,6 @@ export default function CourtsSection({
                       <Users size={13} />
                       <span>Join Open Play ({activeOpenPlay.players.length} Players)</span>
                     </button>
-                  )}
-
-                  {/* Staff / Administrator Quick Override Controls */}
-                  {isAdmin && (
-                    <div className="mt-3 pt-2.5 border-t border-[#222222]/10 flex items-center justify-between text-[10px] bg-[#1E5336]/5 p-2 rounded-none">
-                      <span className="font-bold text-[#1E5336] flex items-center gap-1">
-                        <ShieldCheck size={12} /> Staff Override:
-                      </span>
-                      <select
-                        value={courtOverrides[court.id] || ''}
-                        onChange={(e) =>
-                          updateCourtOverrideStatus(court.id, (e.target.value as any) || undefined)
-                        }
-                        className="border border-[#222222]/20 bg-white rounded-none px-2 py-0.5 text-[10px] font-bold text-[#1E5336]"
-                      >
-                        <option value="">Auto Status</option>
-                        <option value="available">Available</option>
-                        <option value="occupied">Occupied</option>
-                        <option value="reserved">Reserved</option>
-                        <option value="maintenance">Maintenance</option>
-                      </select>
-                    </div>
                   )}
                 </div>
 

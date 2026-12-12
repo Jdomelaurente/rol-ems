@@ -66,20 +66,23 @@ model PickleballState {
 }
 
 model PickleballPlayer {
-  id         String   @id @default(cuid())
-  name       String
-  email      String?
-  phone      String?
-  skillLevel String?  @default("Intermediate")
-  rating     Float?   @default(3.5)
-  wins       Int      @default(0)
-  losses     Int      @default(0)
-  points     Int      @default(0)
-  avatarUrl  String?
-  validIdUrl String?
-  notes      String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id            String   @id @default(cuid())
+  name          String
+  email         String?
+  phone         String?
+  skillLevel    String?  @default("Intermediate") // 'Beginner' | 'Intermediate' | 'Advanced' | 'Pro'
+  rating        Float?   @default(3.5)
+  wins          Int      @default(0)
+  losses        Int      @default(0)
+  pointsFor     Int      @default(0)
+  pointsAgainst Int      @default(0)
+  points        Int      @default(0)
+  queueStatus   String   @default("waiting") // 'waiting' | 'playing' | 'resting'
+  avatarUrl     String?
+  validIdUrl    String?
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   @@index([name])
 }
@@ -152,11 +155,14 @@ model PickleballPaddle {
   model             String?
   type              String   @default("Control")
   price             Float    @default(150)
+  hourlyRate        Float    @default(150)
+  dailyRate         Float    @default(450)
   condition         String   @default("Excellent")
   availability      String   @default("Available")
   totalQuantity     Int      @default(1)
   quantityAvailable Int      @default(1)
   rentalDuration    String?  @default("2 Hours / Session")
+  photoUrl          String?
   notes             String?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
@@ -168,59 +174,301 @@ model PickleballPaddleRental {
   paddleName      String
   customerName    String
   customerContact String?
+  customerEmail   String?
   quantity        Int      @default(1)
   courtAssigned   String?
+  date            String?
+  startTime       String?
+  endTime         String?
+  rentalRateType  String?  @default("session")
   rentedAt        String
   returnDue       String?
   returnedAt      String?
-  status          String   @default("Active")
+  status          String   @default("Pending")
   totalFee        Float    @default(0)
+  depositAmount   Float    @default(0)
+  lateFee         Float    @default(0)
+  damageNotes     String?
+  notes           String?
   paymentStatus   String   @default("pending")
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
   @@index([paddleId])
   @@index([customerName])
+  @@index([date])
+}
+
+model PickleballShopCategory {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+}
+
+model PickleballShopProduct {
+  id                String   @id @default(cuid())
+  name              String
+  brand             String
+  category          String   @default("accessory")
+  price             Float    @default(0)
+  salePrice         Float?
+  stock             Int      @default(0)
+  lowStockThreshold Int      @default(5)
+  description       String?
+  imageUrl          String?
+  photos            Json?
+  variants          Json?
+  badge             String?
+  status            String   @default("Active")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model PickleballShopOrder {
+  id            String   @id @default(cuid())
+  orderNumber   String   @unique
+  customerName  String
+  customerPhone String
+  customerEmail String?
+  notes         String?
+  items         Json
+  totalAmount   Float    @default(0)
+  paymentMethod String   @default("GCash")
+  paymentStatus String   @default("pending")
+  status        String   @default("Pending")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([orderNumber])
+  @@index([customerName])
+  @@index([status])
+}
+
+model PickleballStoreSettings {
+  id                 String   @id @default("default")
+  businessHours      String   @default("6:00 AM – 10:00 PM Daily")
+  defaultHourlyRate  Float    @default(150)
+  defaultDailyRate   Float    @default(450)
+  depositAmount      Float    @default(500)
+  contactPhone       String   @default("+63 917 555 0142")
+  contactEmail       String   @default("pickleball@rol-ems.ph")
+  location           String   @default("ROL-EMS Resort & Sports Center, Davao City")
+  paymentOptions     Json?
+  rentalRules        String?
+  cancellationPolicy String?
+  updatedAt          DateTime @updatedAt
 }
 
 model PickleballTournament {
-  id              String   @id @default(cuid())
-  name            String
-  format          String   @default("pairing")
-  type            String   @default("Open Category")
-  date            String
-  time            String?
-  location        String   @default("ROL-EMS Resort – Courts 1 & 2")
-  registrationFee Float    @default(500)
-  maxTeams        Int      @default(16)
-  prizePool       String?
-  status          String   @default("upcoming")
-  published       Boolean  @default(true)
-  championPair    String?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id                   String                         @id @default(cuid())
+  name                 String
+  format               String                         @default("pairing")
+  type                 String                         @default("Beginner")
+  divisionMode         String                         @default("manual")
+  pointsToWin          Int                            @default(11)
+  winByTwo             Boolean                        @default(true)
+  allowTies            Boolean                        @default(false)
+  bestOf               Int                            @default(1)
+  includeThirdPlace    Boolean                        @default(false)
+  qualifiersPerBracket Int                            @default(2)
+  maxPairsPerBracket   Int                            @default(4)
+  date                 String
+  time                 String?
+  location             String                         @default("ROL-EMS Resort – Courts 1 & 2")
+  registrationFee      Float                          @default(500)
+  maxTeams             Int                            @default(16)
+  prizePool            String?
+  status               String                         @default("upcoming")
+  published            Boolean                        @default(true)
+  championPair         String?
+  createdAt            DateTime                       @default(now())
+  updatedAt            DateTime                       @updatedAt
+  categories           PickleballTournamentCategory[]
+  divisions            PickleballTournamentDivision[]
+  pairs                PickleballTournamentPair[]
+  bracketBoxes         PickleballTournamentBracketBox[]
+  bracketSlots         PickleballTournamentBracketSlot[]
+  auditLogs            PickleballTournamentAuditLog[]
+
+  @@index([status])
+  @@index([date])
+}
+
+model PickleballTournamentCategory {
+  id           String                         @id @default(cuid())
+  tournamentId String
+  name         String                         // 'Beginner' | 'Novice' | 'Intermediate'
+  createdAt    DateTime                       @default(now())
+  tournament   PickleballTournament           @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  divisions    PickleballTournamentDivision[]
+
+  @@unique([tournamentId, name])
+  @@index([tournamentId])
+}
+
+model PickleballTournamentDivision {
+  id                 String                       @id @default(cuid())
+  tournamentId       String
+  categoryId         String?
+  categoryName       String                       // 'Beginner' | 'Novice' | 'Intermediate'
+  divisionLevel      String                       // 'Low' | 'High'
+  divisionKey        String                       // 'Low Beginner' | 'High Beginner' | ...
+  assignmentMode     String                       @default("manual") // 'manual' | 'roulette'
+  isLocked           Boolean                      @default(false)
+  maxPairsPerBracket Int                          @default(4)
+  qualifiersCount    Int                          @default(2)
+  createdAt          DateTime                     @default(now())
+  updatedAt          DateTime                     @updatedAt
+  tournament         PickleballTournament         @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  category           PickleballTournamentCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@unique([tournamentId, divisionKey])
+  @@index([tournamentId])
+}
+
+model PickleballTournamentPair {
+  id             String               @id @default(cuid())
+  tournamentId   String
+  pairName       String?
+  player1        String
+  player2        String
+  extraPlayers   Json?
+  category       String               @default("Beginner") // 'Beginner' | 'Novice' | 'Intermediate'
+  division       String?              // 'Low' | 'High' | null
+  divisionKey    String?              // 'Low Beginner' | etc.
+  divisionSource String               @default("manual") // 'manual' | 'roulette'
+  divisionLocked Boolean              @default(false)
+  bracketBoxId   String?
+  bracketLabel   String?              // 'A' | 'B' | ...
+  seed           Int?
+  status         String               @default("active") // 'active' | 'qualified' | 'eliminated' | 'champion'
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  tournament     PickleballTournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, player1, player2])
+  @@index([tournamentId, divisionKey])
+  @@index([bracketBoxId])
+}
+
+model PickleballTournamentBracketBox {
+  id              String               @id @default(cuid())
+  tournamentId    String
+  divisionKey     String
+  label           String               // 'A', 'B', 'C'...
+  name            String               // 'Bracket A', 'Bracket B'...
+  pairIds         Json?
+  maxPairs        Int                  @default(4)
+  qualifiersCount Int                  @default(2)
+  locked          Boolean              @default(false)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  tournament      PickleballTournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, divisionKey, label])
+  @@index([tournamentId, divisionKey])
 }
 
 model PickleballMatch {
+  id             String    @id @default(cuid())
+  tournamentId   String?
+  matchType      String    @default("mini-match")
+  stage          String    @default("knockout") // 'group' | 'knockout' | 'decider'
+  divisionKey    String?
+  bracketBoxId    String?
+  bracketLabel    String?
+  position        Int?
+  matchNumber     Int?
+  round           String?
+  court           String
+  date            String
+  time            String
+  status          String    @default("scheduled")
+  homeSourceType  String?   // 'SLOT' | 'WINNER_OF' | 'LOSER_OF' | 'BYE'
+  homeSourceRef   String?   // e.g. 'A1' or parent match id
+  awaySourceType  String?
+  awaySourceRef   String?
+  pair1Id         String?
+  pair2Id         String?
+  team1           String
+  team2           String
+  team1Score      Int       @default(0)
+  team2Score      Int       @default(0)
+  setScores       Json?
+  winnerPairId    String?
+  winnerName      String?
+  loserPairId     String?
+  loserName       String?
+  isBye           Boolean   @default(false)
+  nextMatchId     String?
+  nextMatchSlot   Int?
+  loserNextMatchId String?
+  loserNextSlot   Int?
+  scoreUpdatedBy  String?
+  scoreUpdatedAt DateTime?
+  confirmedBy    String?
+  confirmedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([tournamentId])
+  @@index([bracketBoxId])
+  @@index([court, date])
+  @@index([status])
+}
+
+model PickleballTournamentMatchResult {
   id           String   @id @default(cuid())
-  tournamentId String?
-  matchType    String   @default("mini-match")
-  round        String?
-  court        String
-  date         String
-  time         String
-  status       String   @default("scheduled")
-  team1        String
-  team2        String
-  team1Score   Int      @default(0)
-  team2Score   Int      @default(0)
+  matchId      String   @unique
+  tournamentId String
+  bracketBoxId String?
+  pair1Id      String?
+  pair2Id      String?
+  score1       Int
+  score2       Int
+  winnerPairId String?
   winnerName   String?
-  nextMatchId  String?
-  createdAt    DateTime @default(now())
+  recordedBy   String
+  confirmedAt  DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   @@index([tournamentId])
-  @@index([court, date])
+  @@index([bracketBoxId])
+}
+
+model PickleballTournamentBracketSlot {
+  id             String               @id @default(cuid())
+  tournamentId   String
+  divisionKey    String
+  slotCode       String               // e.g. 'A1', 'A2', 'B1', 'B2'
+  groupLabel     String
+  rank           Int
+  pairId         String?
+  pairLabel      String
+  wins           Int                  @default(0)
+  losses         Int                  @default(0)
+  pointDiff      Int                  @default(0)
+  pointsScored   Int                  @default(0)
+  standingPoints Int                  @default(0)
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  tournament     PickleballTournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, divisionKey, slotCode])
+  @@index([tournamentId, divisionKey])
+}
+
+model PickleballTournamentAuditLog {
+  id            String               @id @default(cuid())
+  tournamentId  String
+  action        String
+  actorUsername String
+  details       String
+  createdAt     DateTime             @default(now())
+  tournament    PickleballTournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  @@index([tournamentId, createdAt])
 }
 
 model PickleballTransaction {
@@ -282,4 +530,70 @@ model PickleballCoachingBooking {
   @@index([coachId])
   @@index([date])
   @@index([playerName])
+}
+
+model PickleballQueueSession {
+  id             String   @id @default("active")
+  pairingMode    String   @default("mix") // 'fixed' | 'mix'
+  courtCount     Int      @default(3)
+  pointsToWin    Int      @default(11)
+  winByTwo       Boolean  @default(true)
+  balanceByLevel Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model PickleballQueueMatch {
+  id           String    @id
+  matchNumber  Int
+  court        String
+  pairingMode  String    @default("mix") // 'fixed' | 'mix'
+  team1Player1 String
+  team1Player2 String
+  team2Player1 String
+  team2Player2 String
+  team1Score   Int       @default(0)
+  team2Score   Int       @default(0)
+  winnerSide   String?
+  status       String    @default("ready") // 'ready' | 'ongoing' | 'completed' | 'cancelled'
+  completedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([status])
+  @@index([matchNumber])
+}
+
+model Event {
+  id               String       @id @default(cuid())
+  title            String
+  type             String       @default("Event") // 'Event' | 'Tournament'
+  date             String       // YYYY-MM-DD
+  endDate          String?
+  time             String?
+  location         String?
+  description      String       @default("")
+  coverImageUrl    String
+  status           String       @default("Draft") // 'Draft' | 'Published'
+  timelineOverride String       @default("auto")  // 'auto' | 'upcoming' | 'past'
+  media            EventMedia[]
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([date])
+  @@index([status])
+}
+
+model EventMedia {
+  id        String   @id @default(cuid())
+  eventId   String
+  mediaType String   // 'photo' | 'video_file' | 'video_link'
+  url       String
+  caption   String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
 }

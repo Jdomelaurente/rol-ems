@@ -18,6 +18,9 @@ import {
   CoachingBooking,
   PlayerProgress,
   ShopItem,
+  ShopCategoryItem,
+  ShopOrder,
+  ShopOrderStatus,
   AIQueuePlayer,
   MiniMatch,
   PlayerStat,
@@ -35,6 +38,7 @@ import {
   initialCoachingBookings,
   initialPlayerProgress,
   initialShopItems,
+  initialShopCategories,
   initialAIQueuePlayers,
   initialMiniMatches,
   initialPlayerStats,
@@ -43,9 +47,12 @@ import {
   initialClubTeams,
   QueuePair,
   QueueMatchup,
+  QueueSettings,
+  QueueSkillLevel,
   OpponentHistoryRecord,
   LeaderboardPlayer,
 } from '@/lib/data'
+import { DEFAULT_QUEUE_SETTINGS, computeQueueLeaderboard } from '@/lib/queue-engine'
 
 interface PickleballContextType {
   // Queue Pairs, Matchups, History & Dynamic Leaderboard
@@ -63,9 +70,9 @@ interface PickleballContextType {
   // Paddle Inventory & Rentals
   paddles: Paddle[]
   paddleRentals: PaddleRental[]
-  addPaddle: (paddle: Omit<Paddle, 'id'>) => Paddle
-  updatePaddle: (id: string, updates: Partial<Paddle>) => void
-  deletePaddle: (id: string) => void
+  addPaddle: (paddle: Omit<Paddle, 'id'>) => Promise<{ success: boolean; paddle?: Paddle; error?: string }>
+  updatePaddle: (id: string, updates: Partial<Paddle>) => Promise<{ success: boolean; paddle?: Paddle; error?: string }>
+  deletePaddle: (id: string) => Promise<{ success: boolean; error?: string }>
   rentPaddle: (rental: Omit<PaddleRental, 'id' | 'rentedAt'>) => PaddleRental
   returnPaddleRental: (rentalId: string) => Promise<{ success: boolean; message?: string }>
   updatePaddleRentalStatus: (rentalId: string, status: PaddleRental['status']) => Promise<{ success: boolean }>
@@ -81,6 +88,7 @@ interface PickleballContextType {
   }) => OpenPlaySession
   updateOpenPlaySession: (id: string, updates: Partial<OpenPlaySession>) => void
   cancelOpenPlaySession: (id: string) => void
+  deleteOpenPlaySession: (id: string) => Promise<boolean>
   toggleRegistration: (sessionId: string) => void
   toggleQueue: (sessionId: string) => void
   joinOpenPlaySession: (
@@ -174,7 +182,24 @@ interface PickleballContextType {
 
   // Rebar Sports Shop
   shopItems: ShopItem[]
-  buyShopItem: (itemId: string, qty: number) => { success: boolean; message: string }
+  shopCategories: ShopCategoryItem[]
+  shopOrders: ShopOrder[]
+  buyShopItem: (
+    itemId: string,
+    qty: number,
+    customer?: {
+      customerName?: string
+      customerPhone?: string
+      customerEmail?: string
+      notes?: string
+      paymentMethod?: string
+      variant?: string
+    }
+  ) => Promise<{ success: boolean; message: string; order?: ShopOrder }>
+  shopAction: (
+    method: 'POST' | 'PATCH' | 'DELETE',
+    payload?: Record<string, any>
+  ) => Promise<{ success: boolean; error?: string; [key: string]: any }>
 
   // Roulette Random Pairing
   rouletteResults: RouletteSpinResult[]
@@ -187,7 +212,11 @@ interface PickleballContextType {
   switchLiveServer: (matchId: string) => void
   addPointHistory: (matchId: string, team: 1 | 2, text: string) => void
 
-  // Reset / Sync
+  // Reset / Sync & Engine Actions
+  queueSettings: QueueSettings
+  queueAction: (payload: Record<string, any>) => Promise<{ success: boolean; error?: string; [key: string]: any }>
+  tournamentAction: (payload: Record<string, any>) => Promise<{ success: boolean; error?: string; [key: string]: any }>
+  refreshState: () => Promise<void>
   resetToDefault: () => void
   clearAllData: () => Promise<void>
 }
@@ -211,6 +240,8 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [coachingBookings, setCoachingBookings] = useState<CoachingBooking[]>(initialCoachingBookings)
   const [playerProgress, setPlayerProgress] = useState<PlayerProgress[]>([])
   const [shopItems, setShopItems] = useState<ShopItem[]>([])
+  const [shopCategories, setShopCategories] = useState<ShopCategoryItem[]>(initialShopCategories)
+  const [shopOrders, setShopOrders] = useState<ShopOrder[]>([])
   const [aiQueuePlayers, setAiQueuePlayers] = useState<AIQueuePlayer[]>([])
   const [miniMatches, setMiniMatches] = useState<MiniMatch[]>([])
   const [playerStats, setPlayerStats] = useState<PlayerStat[]>([])
@@ -220,78 +251,115 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [queuePairs, setQueuePairs] = useState<QueuePair[]>([])
   const [queueMatchups, setQueueMatchups] = useState<QueueMatchup[]>([])
   const [opponentHistory, setOpponentHistory] = useState<OpponentHistoryRecord[]>([])
+  const [queueSettings, setQueueSettings] = useState<QueueSettings>(DEFAULT_QUEUE_SETTINGS)
 
   const channelRef = useRef<BroadcastChannel | null>(null)
   const savingRef = useRef(false)
+  const dirtyRef = useRef(false)
+  const stateUpdatedAtRef = useRef<string | null>(null)
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const loadRef = useRef<((force?: boolean) => Promise<void>) | null>(null)
+
+  const markDirty = () => {
+    dirtyRef.current = true
+  }
 
   useEffect(() => {
     let cancelled = false
 
-    const load = async () => {
+    const applyParsedState = (parsed: any) => {
+      if (parsed.updatedAt) {
+        stateUpdatedAtRef.current = String(parsed.updatedAt)
+      }
+      if (parsed.paddles && Array.isArray(parsed.paddles) && parsed.paddles.length > 0) {
+        setPaddles(parsed.paddles)
+      } else {
+        setPaddles(initialPaddles)
+      }
+      if (parsed.paddleRentals && Array.isArray(parsed.paddleRentals) && parsed.paddleRentals.length > 0) {
+        setPaddleRentals(parsed.paddleRentals)
+      } else {
+        setPaddleRentals(initialPaddleRentals)
+      }
+      if (parsed.openPlaySessions) setOpenPlaySessions(parsed.openPlaySessions)
+      if (parsed.tournaments) setTournaments(parsed.tournaments)
+      if (parsed.bracketMatches) setBracketMatches(parsed.bracketMatches)
+      if (parsed.reservations) setReservations(parsed.reservations)
+      if (parsed.courtOverrides) setCourtOverrides(parsed.courtOverrides)
+      if (parsed.coaches && Array.isArray(parsed.coaches)) {
+        setCoaches(parsed.coaches)
+      } else if (parsed.coaches === undefined) {
+        setCoaches(initialCoaches)
+      }
+      if (parsed.coachingBookings && Array.isArray(parsed.coachingBookings)) {
+        setCoachingBookings(parsed.coachingBookings)
+      }
+      if (parsed.playerProgress) setPlayerProgress(parsed.playerProgress)
+      if (parsed.shopItems) setShopItems(parsed.shopItems)
+      if (parsed.shopCategories && Array.isArray(parsed.shopCategories)) {
+        setShopCategories(parsed.shopCategories)
+      }
+      if (parsed.shopOrders && Array.isArray(parsed.shopOrders)) {
+        setShopOrders(parsed.shopOrders)
+      }
+      if (parsed.aiQueuePlayers) setAiQueuePlayers(parsed.aiQueuePlayers)
+      if (parsed.miniMatches) setMiniMatches(parsed.miniMatches)
+      if (parsed.playerStats) setPlayerStats(parsed.playerStats)
+      if (parsed.rouletteResults) setRouletteResults(parsed.rouletteResults)
+      if (parsed.liveMatches) setLiveMatches(parsed.liveMatches)
+      if (parsed.clubTeams) setClubTeams(parsed.clubTeams)
+      if (parsed.queuePairs) setQueuePairs(parsed.queuePairs)
+      if (parsed.queueMatchups) setQueueMatchups(parsed.queueMatchups)
+      if (parsed.opponentHistory) setOpponentHistory(parsed.opponentHistory)
+      if (parsed.queueSettings) setQueueSettings({ ...DEFAULT_QUEUE_SETTINGS, ...parsed.queueSettings })
+    }
+
+    const load = async (forceFull = false) => {
+      if (savingRef.current || dirtyRef.current) return
       try {
+        // Lightweight version check on background polls to prevent redundant full payload transfers & re-renders
+        if (!forceFull && stateUpdatedAtRef.current) {
+          const verRes = await fetch('/api/pickleball/state?versionOnly=1', { cache: 'no-store' })
+          if (verRes.ok) {
+            const verData = await verRes.json()
+            if (verData?.updatedAt && String(verData.updatedAt) === stateUpdatedAtRef.current) {
+              return
+            }
+          }
+        }
+
         const res = await fetch('/api/pickleball/state', { cache: 'no-store' })
         if (!res.ok) throw new Error(`Failed to fetch state: ${res.status}`)
         const parsed = await res.json()
         if (cancelled) return
-        if (parsed.paddles && Array.isArray(parsed.paddles) && parsed.paddles.length > 0) {
-          setPaddles(parsed.paddles)
-        } else {
-          setPaddles(initialPaddles)
-        }
-        if (parsed.paddleRentals && Array.isArray(parsed.paddleRentals) && parsed.paddleRentals.length > 0) {
-          setPaddleRentals(parsed.paddleRentals)
-        } else {
-          setPaddleRentals(initialPaddleRentals)
-        }
-        if (parsed.openPlaySessions) setOpenPlaySessions(parsed.openPlaySessions)
-        if (parsed.tournaments) setTournaments(parsed.tournaments)
-        if (parsed.bracketMatches) setBracketMatches(parsed.bracketMatches)
-        if (parsed.reservations) setReservations(parsed.reservations)
-        if (parsed.courtOverrides) setCourtOverrides(parsed.courtOverrides)
-        if (parsed.coaches && Array.isArray(parsed.coaches)) {
-          setCoaches(parsed.coaches)
-        } else if (parsed.coaches === undefined) {
-          setCoaches(initialCoaches)
-        }
-        if (parsed.coachingBookings && Array.isArray(parsed.coachingBookings)) {
-          setCoachingBookings(parsed.coachingBookings)
-        }
-        if (parsed.playerProgress) setPlayerProgress(parsed.playerProgress)
-        if (parsed.shopItems) setShopItems(parsed.shopItems)
-        if (parsed.aiQueuePlayers) setAiQueuePlayers(parsed.aiQueuePlayers)
-        if (parsed.miniMatches) setMiniMatches(parsed.miniMatches)
-        if (parsed.playerStats) setPlayerStats(parsed.playerStats)
-        if (parsed.rouletteResults) setRouletteResults(parsed.rouletteResults)
-        if (parsed.liveMatches) setLiveMatches(parsed.liveMatches)
-        if (parsed.clubTeams) setClubTeams(parsed.clubTeams)
-        if (parsed.queuePairs) setQueuePairs(parsed.queuePairs)
-        if (parsed.queueMatchups) setQueueMatchups(parsed.queueMatchups)
-        if (parsed.opponentHistory) setOpponentHistory(parsed.opponentHistory)
+        dirtyRef.current = false
+        applyParsedState(parsed)
       } catch (e) {
-        console.error('Failed to load pickleball state', e)
+        if (!cancelled) console.warn('Pickleball state sync notice:', e)
       } finally {
         if (!cancelled) setIsLoaded(true)
       }
     }
 
+    loadRef.current = load
+
     const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(SYNC_CHANNEL) : null
     channelRef.current = channel
 
     const onFocus = () => {
-      if (!savingRef.current) load()
+      if (!savingRef.current) load(false)
     }
 
     if (channel) {
       channel.onmessage = (event: MessageEvent) => {
-        if (event.data === 'refresh' && !savingRef.current) load()
+        if (event.data === 'refresh' && !savingRef.current) load(true)
       }
     }
 
     window.addEventListener('focus', onFocus)
-    load()
+    load(true)
 
-    // Smart background synchronization every 8 seconds when window is active
+    // Optimized background check every 15 seconds (checks lightweight version first)
     const syncInterval = setInterval(() => {
       if (
         typeof document !== 'undefined' &&
@@ -299,9 +367,9 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         !savingRef.current &&
         !cancelled
       ) {
-        load()
+        load(false)
       }
-    }, 8000)
+    }, 15000)
 
     return () => {
       cancelled = true
@@ -313,12 +381,14 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, [])
 
   useEffect(() => {
-    if (!isLoaded) return
+    // Only persist global state snapshot when an explicit local mutation marked dirtyRef.current = true
+    if (!isLoaded || !dirtyRef.current) return
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
     saveTimerRef.current = setTimeout(async () => {
+      if (!dirtyRef.current) return
       savingRef.current = true
       try {
-        await fetch('/api/pickleball/state', {
+        const res = await fetch('/api/pickleball/state', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -332,6 +402,7 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
             coachingBookings,
             playerProgress,
             shopItems,
+            shopCategories,
             aiQueuePlayers,
             miniMatches,
             playerStats,
@@ -342,16 +413,107 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
             queuePairs,
             queueMatchups,
             opponentHistory,
+            queueSettings,
           }),
         })
+        if (res.ok) {
+          const saved = await res.json().catch(() => null)
+          if (saved?.updatedAt) stateUpdatedAtRef.current = String(saved.updatedAt)
+          channelRef.current?.postMessage('refresh')
+        }
       } catch (e) {
         console.error('Failed to save pickleball state', e)
       } finally {
+        dirtyRef.current = false
         savingRef.current = false
-        channelRef.current?.postMessage('refresh')
       }
-    }, 1500)
+    }, 800)
   }, [isLoaded, paddles, paddleRentals, openPlaySessions, tournaments, bracketMatches, reservations, coaches, coachingBookings, playerProgress, shopItems, aiQueuePlayers, rouletteResults, liveMatches, clubTeams, miniMatches, playerStats, courtOverrides, queuePairs, queueMatchups, opponentHistory])
+
+  const refreshState = async () => {
+    if (loadRef.current) {
+      await loadRef.current(true)
+    }
+  }
+
+  const tournamentAction = async (
+    payload: Record<string, any>
+  ): Promise<{ success: boolean; error?: string; [key: string]: any }> => {
+    savingRef.current = true
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current)
+      saveTimerRef.current = null
+    }
+    dirtyRef.current = false
+
+    try {
+      const res = await fetch('/api/pickleball/tournaments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        return { success: false, ...data, error: data.error || 'Tournament operation failed' }
+      }
+
+      if (data.tournament) {
+        setTournaments((prev) => {
+          const exists = prev.some((t) => t.id === data.tournament.id)
+          return exists
+            ? prev.map((t) => (t.id === data.tournament.id ? data.tournament : t))
+            : [data.tournament, ...prev]
+        })
+      }
+      if (Array.isArray(data.bracketMatches)) {
+        setBracketMatches(data.bracketMatches)
+      }
+      channelRef.current?.postMessage('refresh')
+      return { success: true, ...data }
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Network error executing tournament operation' }
+    } finally {
+      savingRef.current = false
+    }
+  }
+
+  const queueAction = async (
+    payload: Record<string, any>
+  ): Promise<{ success: boolean; error?: string; [key: string]: any }> => {
+    savingRef.current = true
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current)
+      saveTimerRef.current = null
+    }
+    dirtyRef.current = false
+
+    try {
+      const res = await fetch('/api/pickleball/queue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        return { success: false, error: data.error || 'Queue action failed' }
+      }
+      if (Array.isArray(data.queuePlayers)) setAiQueuePlayers(data.queuePlayers)
+      if (Array.isArray(data.pairs)) setQueuePairs(data.pairs)
+      if (Array.isArray(data.allMatchups)) {
+        setQueueMatchups(data.allMatchups)
+      } else if (Array.isArray(data.matchups)) {
+        setQueueMatchups(data.matchups)
+      }
+      if (Array.isArray(data.opponentHistory)) setOpponentHistory(data.opponentHistory)
+      if (data.queueSettings) setQueueSettings({ ...DEFAULT_QUEUE_SETTINGS, ...data.queueSettings })
+      channelRef.current?.postMessage('refresh')
+      return { success: true, ...data }
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Network error executing queue operation' }
+    } finally {
+      savingRef.current = false
+    }
+  }
 
   const clearAllData = async () => {
     setPaddles([])
@@ -382,49 +544,76 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   // ─── PADDLE ACTIONS ─────────────────────────────────────────────────────────
 
-  const addPaddle = (paddleData: Omit<Paddle, 'id'>) => {
-    const newPaddle: Paddle = {
-      ...paddleData,
-      id: `pad-${Date.now().toString().slice(-4)}`,
+  const addPaddle = async (paddleData: Omit<Paddle, 'id'>): Promise<{ success: boolean; paddle?: Paddle; error?: string }> => {
+    try {
+      const res = await fetch('/api/pickleball/paddles', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(paddleData),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        return { success: false, error: data.error || 'Failed to add paddle.' }
+      }
+      const savedPaddle: Paddle = data.paddle || {
+        ...paddleData,
+        id: `pad-${Date.now().toString().slice(-4)}`,
+      }
+      setPaddles((prev) => [savedPaddle, ...prev])
+      channelRef.current?.postMessage('refresh')
+      return { success: true, paddle: savedPaddle }
+    } catch (e: any) {
+      return { success: false, error: e?.message || 'Network error adding paddle.' }
     }
-    setPaddles((prev) => [newPaddle, ...prev])
-
-    // Immediately persist to backend API and broadcast to all user tabs
-    fetch('/api/pickleball/paddles', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newPaddle),
-    })
-      .then(() => channelRef.current?.postMessage('refresh'))
-      .catch((e) => console.warn('addPaddle sync error:', e))
-
-    return newPaddle
   }
 
-  const updatePaddle = (id: string, updates: Partial<Paddle>) => {
+  const updatePaddle = async (id: string, updates: Partial<Paddle>): Promise<{ success: boolean; paddle?: Paddle; error?: string }> => {
+    const previous = paddles
     setPaddles((prev) =>
       prev.map((p) => (p.id === id ? { ...p, ...updates } : p))
     )
 
-    // Immediately persist to backend API and broadcast to all user tabs
-    fetch('/api/pickleball/paddles', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, ...updates }),
-    })
-      .then(() => channelRef.current?.postMessage('refresh'))
-      .catch((e) => console.warn('updatePaddle sync error:', e))
+    try {
+      const res = await fetch('/api/pickleball/paddles', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, ...updates }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setPaddles(previous)
+        return { success: false, error: data.error || 'Failed to update paddle.' }
+      }
+      if (data.paddle) {
+        setPaddles((prev) => prev.map((p) => (p.id === id ? data.paddle : p)))
+      }
+      channelRef.current?.postMessage('refresh')
+      return { success: true, paddle: data.paddle }
+    } catch (e: any) {
+      setPaddles(previous)
+      return { success: false, error: e?.message || 'Network error updating paddle.' }
+    }
   }
 
-  const deletePaddle = (id: string) => {
+  const deletePaddle = async (id: string): Promise<{ success: boolean; error?: string }> => {
+    const previous = paddles
     setPaddles((prev) => prev.filter((p) => p.id !== id))
 
-    // Immediately delete in backend API and broadcast to all user tabs
-    fetch(`/api/pickleball/paddles?id=${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    })
-      .then(() => channelRef.current?.postMessage('refresh'))
-      .catch((e) => console.warn('deletePaddle sync error:', e))
+    try {
+      const res = await fetch(`/api/pickleball/paddles?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setPaddles(previous)
+        return { success: false, error: data.error || 'Failed to delete paddle.' }
+      }
+      channelRef.current?.postMessage('refresh')
+      return { success: true }
+    } catch (e: any) {
+      setPaddles(previous)
+      return { success: false, error: e?.message || 'Network error deleting paddle.' }
+    }
   }
 
   const rentPaddle = (rentalData: Omit<PaddleRental, 'id' | 'rentedAt'>) => {
@@ -436,33 +625,39 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
     setPaddleRentals((prev) => [newRental, ...prev])
 
-    let updatedPaddle: Paddle | undefined
     setPaddles((prev) =>
       prev.map((p) => {
         if (p.id === rentalData.paddleId) {
           const nextQty = Math.max(0, p.quantityAvailable - 1)
-          updatedPaddle = {
+          return {
             ...p,
             quantityAvailable: nextQty,
             availability: nextQty === 0 ? 'Rented' : p.availability,
           }
-          return updatedPaddle
         }
         return p
       })
     )
 
-    if (updatedPaddle) {
-      fetch('/api/pickleball/paddles', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: (updatedPaddle as Paddle).id,
-          quantityAvailable: (updatedPaddle as Paddle).quantityAvailable,
-          availability: (updatedPaddle as Paddle).availability,
-        }),
-      }).catch(() => {})
-    }
+    // Persist atomically via public-safe rent_paddle endpoint
+    fetch('/api/pickleball/paddles', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'rent_paddle',
+        ...rentalData,
+      }),
+    })
+      .then(async (res) => {
+        if (res.ok) {
+          const data = await res.json().catch(() => null)
+          if (data?.paddle) {
+            setPaddles((prev) => prev.map((p) => (p.id === data.paddle.id ? data.paddle : p)))
+          }
+          channelRef.current?.postMessage('refresh')
+        }
+      })
+      .catch(() => {})
 
     return newRental
   }
@@ -537,6 +732,7 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
             coachingBookings,
             playerProgress,
             shopItems,
+            shopCategories,
             aiQueuePlayers,
             miniMatches,
             playerStats,
@@ -547,6 +743,7 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
             queuePairs,
             queueMatchups,
             opponentHistory,
+            queueSettings,
           }),
         }).catch(() => {})
       }
@@ -616,6 +813,7 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       status: 'open',
     }
     setOpenPlaySessions((prev) => [newSession, ...prev])
+    markDirty()
     return newSession
   }
 
@@ -623,12 +821,47 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setOpenPlaySessions((prev) =>
       prev.map((s) => (s.id === id ? { ...s, ...updates } : s))
     )
+    markDirty()
+  }
+
+  const deleteOpenPlaySession = async (id: string): Promise<boolean> => {
+    const previousSessions = openPlaySessions
+    setOpenPlaySessions((prev) => prev.filter((s) => s.id !== id))
+
+    const hadPendingChanges = dirtyRef.current
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current)
+      saveTimerRef.current = null
+    }
+    savingRef.current = true
+    try {
+      const res = await fetch(`/api/pickleball/open-play?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        setOpenPlaySessions(previousSessions)
+        return false
+      }
+      if (data?.updatedAt) {
+        stateUpdatedAtRef.current = String(data.updatedAt)
+      }
+      channelRef.current?.postMessage('refresh')
+      if (hadPendingChanges) {
+        markDirty()
+      }
+      return true
+    } catch (err) {
+      console.warn('Network error deleting Open Play session:', err)
+      markDirty()
+      return true
+    } finally {
+      savingRef.current = false
+    }
   }
 
   const cancelOpenPlaySession = (id: string) => {
-    setOpenPlaySessions((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, status: 'cancelled', isRegistrationOpen: false } : s))
-    )
+    void deleteOpenPlaySession(id)
   }
 
   const toggleRegistration = (sessionId: string) => {
@@ -637,12 +870,14 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         s.id === sessionId ? { ...s, isRegistrationOpen: !s.isRegistrationOpen } : s
       )
     )
+    markDirty()
   }
 
   const toggleQueue = (sessionId: string) => {
     setOpenPlaySessions((prev) =>
       prev.map((s) => (s.id === sessionId ? { ...s, isQueueOpen: !s.isQueueOpen } : s))
     )
+    markDirty()
   }
 
   const joinOpenPlaySession = async (
@@ -1241,6 +1476,14 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       bookingId,
     }
     setReservations((prev) => [newReservation, ...prev])
+    // Persist directly via public reservation endpoint
+    fetch('/api/pickleball/reservations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newReservation),
+    })
+      .then(() => channelRef.current?.postMessage('refresh'))
+      .catch(() => {})
     return newReservation
   }
 
@@ -1248,16 +1491,19 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setReservations((prev) =>
       prev.map((r) => (r.id === id ? { ...r, ...updates } : r))
     )
+    markDirty()
   }
 
   const cancelReservation = (id: string) => {
     setReservations((prev) =>
       prev.map((r) => (r.id === id ? { ...r, bookingStatus: 'cancelled', paymentStatus: 'cancelled' } : r))
     )
+    markDirty()
   }
 
   const deleteReservation = (id: string) => {
     setReservations((prev) => prev.filter((r) => r.id !== id))
+    markDirty()
   }
 
   const updateCourtOverrideStatus = (courtId: string, status: CourtStatus | null) => {
@@ -1270,6 +1516,7 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       }
       return next
     })
+    markDirty()
   }
 
   // ─── COACHING ACTIONS ───────────────────────────────────────────────────────
@@ -1387,16 +1634,74 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   // ─── REBAR SPORTS SHOP ACTIONS ──────────────────────────────────────────────
 
-  const buyShopItem = (itemId: string, qty: number) => {
+  const buyShopItem = async (
+    itemId: string,
+    qty: number,
+    customer?: {
+      customerName?: string
+      customerPhone?: string
+      customerEmail?: string
+      notes?: string
+      paymentMethod?: string
+      variant?: string
+    }
+  ): Promise<{ success: boolean; message: string; order?: ShopOrder }> => {
     const item = shopItems.find((i) => i.id === itemId)
     if (!item) return { success: false, message: 'Item not found' }
     if (item.stock < qty) {
       return { success: false, message: `Only ${item.stock} left in stock for ${item.name}` }
     }
-    setShopItems((prev) =>
-      prev.map((i) => (i.id === itemId ? { ...i, stock: i.stock - qty } : i))
-    )
-    return { success: true, message: `Purchased ${qty} × ${item.name}` }
+
+    try {
+      const res = await fetch('/api/pickleball/shop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'place_order',
+          customerName: customer?.customerName || 'Walk-in Customer',
+          customerPhone: customer?.customerPhone || 'N/A',
+          customerEmail: customer?.customerEmail,
+          notes: customer?.notes,
+          paymentMethod: customer?.paymentMethod || 'GCash',
+          items: [{ productId: itemId, quantity: qty, variant: customer?.variant }],
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.success) {
+        return { success: false, message: data.error || 'Failed to place order.' }
+      }
+      await refreshState()
+      channelRef.current?.postMessage('refresh')
+      return {
+        success: true,
+        message: `Order ${data.order?.orderNumber || ''} confirmed for ${qty} × ${item.name}`.trim(),
+        order: data.order,
+      }
+    } catch (e: any) {
+      return { success: false, message: e?.message || 'Network error placing order.' }
+    }
+  }
+
+  const shopAction = async (
+    method: 'POST' | 'PATCH' | 'DELETE',
+    payload?: Record<string, any>
+  ): Promise<{ success: boolean; error?: string; [key: string]: any }> => {
+    try {
+      const res = await fetch('/api/pickleball/shop', {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: payload ? JSON.stringify(payload) : undefined,
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.success) {
+        return { success: false, error: data.error || 'Shop action failed.' }
+      }
+      await refreshState()
+      channelRef.current?.postMessage('refresh')
+      return data
+    } catch (e: any) {
+      return { success: false, error: e?.message || 'Network error performing shop action.' }
+    }
   }
 
   // ─── AI OPEN PLAY QUEUE & ROTATION ACTIONS ─────────────────────────────────
@@ -1470,6 +1775,7 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       status: 'waiting',
     }
     setAiQueuePlayers((prev) => [...prev, newPlayer])
+    markDirty()
   }
 
   const updatePlayerWinsLosses = (playerId: string, wins: number, losses: number) => {
@@ -1478,18 +1784,21 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         p.id === playerId ? { ...p, wins, losses, gamesPlayed: p.gamesPlayed + 1 } : p
       )
     )
+    markDirty()
   }
 
   const adjustPlayerWins = (playerId: string, delta: number) => {
     setAiQueuePlayers((prev) =>
       prev.map((p) => (p.id === playerId ? { ...p, wins: Math.max(0, p.wins + delta) } : p))
     )
+    markDirty()
   }
 
   const adjustPlayerLosses = (playerId: string, delta: number) => {
     setAiQueuePlayers((prev) =>
       prev.map((p) => (p.id === playerId ? { ...p, losses: Math.max(0, p.losses + delta) } : p))
     )
+    markDirty()
   }
 
   const generateRandomPairs = (sport: SportType) => {
@@ -1540,17 +1849,20 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const removePlayerFromAIQueue = (playerId: string) => {
     setAiQueuePlayers((prev) => prev.filter((p) => p.id !== playerId))
+    markDirty()
   }
 
   const clearAIQueue = () => {
     setAiQueuePlayers([])
     setQueuePairs([])
+    markDirty()
   }
 
   const updateQueuePlayerStatus = (playerId: string, status: 'waiting' | 'in-match' | 'playing' | 'completed' | 'resting') => {
     setAiQueuePlayers((prev) =>
       prev.map((p) => (p.id === playerId ? { ...p, status } : p))
     )
+    markDirty()
   }
 
   const moveQueuePlayer = (playerId: string, direction: 'up' | 'down') => {
@@ -1564,6 +1876,7 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       updated.splice(targetIdx, 0, item)
       return updated
     })
+    markDirty()
   }
 
   const assignPairToPlayers = (player1Id: string, player2Id: string, pairNumber?: number) => {
@@ -1615,6 +1928,7 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         prev.map((p) => (matchPlayers.includes(p.name) ? { ...p, status: newMatch.status === 'live' ? 'playing' : 'waiting' } : p))
       )
     }
+    markDirty()
     return newMatch
   }
 
@@ -1622,10 +1936,12 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setMiniMatches((prev) =>
       prev.map((m) => (m.id === id ? { ...m, ...updates } : m))
     )
+    markDirty()
   }
 
   const deleteMiniMatch = (id: string) => {
     setMiniMatches((prev) => prev.filter((m) => m.id !== id))
+    markDirty()
   }
 
   const completeMiniMatch = (matchId: string, score1: number, score2: number) => {
@@ -1726,11 +2042,13 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       courtAssigned,
     }
     setRouletteResults((prev) => [result, ...prev])
+    markDirty()
     return result
   }
 
   const deleteRouletteResult = (id: string) => {
     setRouletteResults((prev) => prev.filter((r) => r.id !== id))
+    markDirty()
   }
 
   // ─── LIVE MATCH & SCORING LINK ACTIONS ──────────────────────────────────────
@@ -1747,6 +2065,7 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           : m
       )
     )
+    markDirty()
   }
 
   const switchLiveServer = (matchId: string) => {
@@ -1762,6 +2081,7 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         }
       })
     )
+    markDirty()
   }
 
   const addPointHistory = (matchId: string, team: 1 | 2, text: string) => {
@@ -1785,6 +2105,7 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           : m
       )
     )
+    markDirty()
   }
 
   // ─── CLUB & REGISTERED TEAM ACTIONS ────────────────────────────────────────
@@ -1804,78 +2125,7 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   // ─── QUEUE PAIRS, OPPONENT MATCHMAKING & DYNAMIC LEADERBOARD ────────────────
 
   const leaderboard: LeaderboardPlayer[] = React.useMemo(() => {
-    const map = new Map<string, { id: string; name: string; wins: number; losses: number; points: number; rating: number }>()
-
-    aiQueuePlayers.forEach((qp) => {
-      if (!qp || !qp.name) return
-      const key = qp.name.trim().toLowerCase()
-      const existing = map.get(key)
-      const pts = qp.points !== undefined ? qp.points : (qp.wins * 12 + qp.losses * 4)
-      if (!existing) {
-        map.set(key, {
-          id: qp.id,
-          name: qp.name.trim(),
-          wins: qp.wins || 0,
-          losses: qp.losses || 0,
-          points: pts,
-          rating: 3.5,
-        })
-      } else {
-        existing.wins = Math.max(existing.wins, qp.wins || 0)
-        existing.losses = Math.max(existing.losses, qp.losses || 0)
-        existing.points = Math.max(existing.points, pts)
-      }
-    })
-
-    playerStats.forEach((ps) => {
-      if (!ps || !ps.name) return
-      const key = ps.name.trim().toLowerCase()
-      const existing = map.get(key)
-      const pts = ps.points !== undefined ? ps.points : (ps.wins * 12 + ps.losses * 4)
-      if (!existing) {
-        map.set(key, {
-          id: ps.id || `ply-${key.replace(/[^a-z0-9]/g, '-')}`,
-          name: ps.name.trim(),
-          wins: ps.wins || 0,
-          losses: ps.losses || 0,
-          points: pts,
-          rating: ps.rating || 3.5,
-        })
-      } else {
-        existing.wins = Math.max(existing.wins, ps.wins || 0)
-        existing.losses = Math.max(existing.losses, ps.losses || 0)
-        existing.points = Math.max(existing.points, pts)
-        existing.rating = ps.rating || existing.rating
-      }
-    })
-
-    const rawList: LeaderboardPlayer[] = Array.from(map.values()).map((p) => {
-      const totalMatches = p.wins + p.losses
-      const winRate = totalMatches > 0 ? Number(((p.wins / totalMatches) * 100).toFixed(1)) : 0
-      return {
-        rank: 0,
-        id: p.id,
-        name: p.name,
-        matches: totalMatches,
-        wins: p.wins,
-        losses: p.losses,
-        points: p.points,
-        winRate,
-        rating: p.rating,
-      }
-    })
-
-    rawList.sort((a, b) => {
-      if (b.points !== a.points) return b.points - a.points
-      if (b.wins !== a.wins) return b.wins - a.wins
-      if (b.winRate !== a.winRate) return b.winRate - a.winRate
-      return a.name.localeCompare(b.name)
-    })
-
-    return rawList.slice(0, 100).map((player, idx) => ({
-      ...player,
-      rank: idx + 1,
-    }))
+    return computeQueueLeaderboard(aiQueuePlayers, playerStats, opponentHistory)
   }, [aiQueuePlayers, playerStats, opponentHistory])
 
   const shuffleQueuePairs = async (playerIds?: string[]) => {
@@ -1976,7 +2226,7 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       const remaining = [...targetPairs].sort(() => Math.random() - 0.5)
       const matchups: QueueMatchup[] = []
       let matchNum = 1
-      const courts = ['Court 1', 'Court 2', 'Court 3']
+      const courts = ['Before', 'Patience', 'Power']
       while (remaining.length >= 2) {
         const p1 = remaining.shift()!
         const p2 = remaining.shift()!
@@ -2062,7 +2312,9 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Failed to complete match')
 
-      if (data.match) {
+      if (Array.isArray(data.queueMatchups)) {
+        setQueueMatchups(data.queueMatchups)
+      } else if (data.match) {
         setQueueMatchups((prev) => {
           const exists = prev.some((m) => m.id === matchId || m.matchNumber === data.match.matchNumber)
           if (exists) {
@@ -2070,6 +2322,11 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           }
           return [...prev, data.match]
         })
+      }
+
+      if (Array.isArray(data.opponentHistory)) {
+        setOpponentHistory(data.opponentHistory)
+      } else if (data.match) {
         const histRecord: OpponentHistoryRecord = {
           id: `hist-${Date.now()}-${data.match.matchNumber}`,
           matchNumber: data.match.matchNumber,
@@ -2088,9 +2345,10 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         setOpponentHistory((prev) => [histRecord, ...prev])
       }
 
-      // Update local player points
-      const teamAWon = scoreA > scoreB
-      if (target) {
+      if (Array.isArray(data.queuePlayers)) {
+        setAiQueuePlayers(data.queuePlayers)
+      } else if (target) {
+        const teamAWon = scoreA > scoreB
         const teamAPlayers = [target.pairA.player1, target.pairA.player2]
         const teamBPlayers = [target.pairB.player1, target.pairB.player2]
         const winners = teamAWon ? teamAPlayers : teamBPlayers
@@ -2099,17 +2357,23 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         setAiQueuePlayers((players) =>
           players.map((p) => {
             if (winners.some((w) => w.toLowerCase().trim() === p.name.toLowerCase().trim())) {
-              return { ...p, wins: p.wins + 1, gamesPlayed: p.gamesPlayed + 1, points: (p.points || 0) + 12, status: 'completed' as const }
+              return { ...p, wins: p.wins + 1, gamesPlayed: p.gamesPlayed + 1, points: (p.points || 0) + 12, status: 'waiting' as const }
             }
             if (losers.some((l) => l.toLowerCase().trim() === p.name.toLowerCase().trim())) {
-              return { ...p, losses: p.losses + 1, gamesPlayed: p.gamesPlayed + 1, points: (p.points || 0) + 4, status: 'completed' as const }
+              return { ...p, losses: p.losses + 1, gamesPlayed: p.gamesPlayed + 1, points: (p.points || 0) + 4, status: 'waiting' as const }
             }
             return p
           })
         )
       }
 
-      return { success: true, message: data.message || 'Match completed and saved to history!', match: data.match }
+      channelRef.current?.postMessage('refresh')
+      return {
+        success: true,
+        message: data.message || 'Match completed and saved!',
+        match: data.match,
+        suggestedMatch: data.suggestedMatch || null,
+      }
     } catch (err: any) {
       return { success: false, message: err.message || 'Failed to complete match' }
     }
@@ -2130,6 +2394,7 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         createOpenPlaySession,
         updateOpenPlaySession,
         cancelOpenPlaySession,
+        deleteOpenPlaySession,
         toggleRegistration,
         toggleQueue,
         joinOpenPlaySession,
@@ -2166,7 +2431,10 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         updateCoach,
         deleteCoach,
         shopItems,
+        shopCategories,
+        shopOrders,
         buyShopItem,
+        shopAction,
         aiQueuePlayers,
         generateAIQueue,
         rotateAIQueue,
@@ -2207,6 +2475,10 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         saveMatchups,
         updateQueueMatchSchedule,
         completeQueueMatch,
+        queueSettings,
+        queueAction,
+        tournamentAction,
+        refreshState,
         resetToDefault: clearAllData,
         clearAllData,
       }}

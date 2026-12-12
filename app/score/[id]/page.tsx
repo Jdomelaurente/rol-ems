@@ -45,12 +45,9 @@ export default function PlayerLiveScorePage({ params }: { params: Promise<{ id: 
             </span>
           </div>
 
-          <Link
-            href={`/umpire/${match.id}`}
-            className="rounded-lg bg-[#E1A728] px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#111827] shadow hover:bg-[#c48e1a]"
-          >
-            Switch to Umpire View
-          </Link>
+          <span className="rounded-lg border border-gray-700 bg-gray-800 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-gray-300">
+            Read-Only Spectator Mode
+          </span>
         </div>
 
         {/* Title Header */}

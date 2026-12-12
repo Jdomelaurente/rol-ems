@@ -28,7 +28,7 @@ export const SiteContentProvider: React.FC<{ children: React.ReactNode }> = ({ c
       const parsed = await res.json()
       setContent(sanitizeSiteContent(parsed))
     } catch (e) {
-      console.error('Failed to load site content', e)
+      console.warn('Site content sync notice:', e)
     } finally {
       setLoaded(true)
     }

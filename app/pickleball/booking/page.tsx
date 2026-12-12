@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { courts, courtSchedule } from '@/lib/data'
+import { courts, courtSchedule, isSamePickleballCourt } from '@/lib/data'
 import type { Court } from '@/lib/data'
 import { usePickleball } from '@/context/PickleballContext'
 import { addBooking } from '@/lib/bookings'
@@ -232,17 +232,11 @@ function BookingContent() {
   // Overlap Validation for Selected Date & Court
   const overlapConflict = useMemo(() => {
     if (!selectedCourt || !date || !startTime || !endTime || !isTimeOrderValid) return null
-    const selectedCourtClean = selectedCourt.name.toLowerCase().trim()
 
     // 1. Check existing reservations
     const conflictRes = reservations.find((r) => {
       if (r.bookingStatus === 'cancelled') return false
-      const rCourtClean = r.court.toLowerCase().trim()
-      const sameCourt =
-        rCourtClean === selectedCourtClean ||
-        rCourtClean.includes(selectedCourtClean) ||
-        selectedCourtClean.includes(rCourtClean)
-      if (!sameCourt) return false
+      if (!isSamePickleballCourt(r.court, selectedCourt.name)) return false
       const rEnd = calculateEndTime(r.time, r.duration || 1)
       return isCourtSlotOverlapping(date, startTime, endTime, r.date, r.time, rEnd)
     })
@@ -254,12 +248,7 @@ function BookingContent() {
     // 2. Check open play sessions
     const conflictOp = openPlaySessions.find((s) => {
       if (s.status === 'cancelled') return false
-      const sCourtClean = s.court.toLowerCase().trim()
-      const sameCourt =
-        sCourtClean === selectedCourtClean ||
-        sCourtClean.includes(selectedCourtClean) ||
-        selectedCourtClean.includes(sCourtClean)
-      if (!sameCourt) return false
+      if (!isSamePickleballCourt(s.court, selectedCourt.name)) return false
       return isCourtSlotOverlapping(date, startTime, endTime, s.date, s.startTime, s.endTime)
     })
     if (conflictOp) {
@@ -357,7 +346,7 @@ function BookingContent() {
       customerEmail: email,
       validIdUrl: paymentReceiptUrl,
       paymentReceiptUrl,
-      court: selectedCourt?.name || 'Court 1',
+      court: selectedCourt?.name || 'Before',
       date,
       time: startTime,
       duration: durationHours,
@@ -466,7 +455,7 @@ function BookingContent() {
               Court Booking & Schedules
             </h1>
             <p className="mt-2 text-sm text-[#6B756B] max-w-2xl">
-              Reserve Court 1, Court 2, or Court 3 with full schedule flexibility. Select your exact start and end times, preview real-time court availability, and manage active reservations.
+              Reserve Before, Patience, or Power with full schedule flexibility. Select your exact start and end times, preview real-time court availability, and manage active reservations.
             </p>
           </div>
         </div>
@@ -483,22 +472,20 @@ function BookingContent() {
                 return (
                   <div key={s.key} className="flex flex-1 items-center gap-2 shrink-0">
                     <span
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition ${
-                        isDone || isActive
-                          ? 'bg-[#1E5336] text-[#FDFBF7] shadow-xs'
-                          : 'border border-[#222222]/20 text-[#6B756B]'
-                      }`}
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition ${isDone || isActive
+                        ? 'bg-[#1E5336] text-[#FDFBF7] shadow-xs'
+                        : 'border border-[#222222]/20 text-[#6B756B]'
+                        }`}
                     >
                       {isDone ? <Check size={14} /> : i + 1}
                     </span>
                     <span
-                      className={`text-[10px] uppercase tracking-[0.12em] ${
-                        isActive
-                          ? 'font-bold text-[#1E5336]'
-                          : isDone
+                      className={`text-[10px] uppercase tracking-[0.12em] ${isActive
+                        ? 'font-bold text-[#1E5336]'
+                        : isDone
                           ? 'font-bold text-[#6B756B]'
                           : 'text-[#6B756B]/60 font-medium'
-                      }`}
+                        }`}
                     >
                       {s.label}
                     </span>
@@ -602,13 +589,12 @@ function BookingContent() {
                                   setDate(iso)
                                   setCalendarOpen(false)
                                 }}
-                                className={`h-8 rounded-none text-xs transition ${
-                                  selected
-                                    ? 'bg-[#1E5336] text-[#FDFBF7] font-bold'
-                                    : disabled
+                                className={`h-8 rounded-none text-xs transition ${selected
+                                  ? 'bg-[#1E5336] text-[#FDFBF7] font-bold'
+                                  : disabled
                                     ? 'text-[#6B756B]/30 cursor-not-allowed'
                                     : 'hover:bg-[#E1A728]/30 font-medium'
-                                }`}
+                                  }`}
                               >
                                 {c.getDate()}
                               </button>
@@ -624,11 +610,10 @@ function BookingContent() {
                     <button
                       type="button"
                       onClick={() => setDate(todayIso)}
-                      className={`rounded-none px-3 py-2.5 text-xs font-bold transition border ${
-                        date === todayIso
-                          ? 'bg-[#1E5336] text-white border-[#1E5336]'
-                          : 'bg-white text-[#6B756B] border-[#222222]/20 hover:border-[#1E5336]'
-                      }`}
+                      className={`rounded-none px-3 py-2.5 text-xs font-bold transition border ${date === todayIso
+                        ? 'bg-[#1E5336] text-white border-[#1E5336]'
+                        : 'bg-white text-[#6B756B] border-[#222222]/20 hover:border-[#1E5336]'
+                        }`}
                     >
                       Today
                     </button>
@@ -639,11 +624,10 @@ function BookingContent() {
                         tmrw.setDate(tmrw.getDate() + 1)
                         setDate(toIso(tmrw))
                       }}
-                      className={`rounded-none px-3 py-2.5 text-xs font-bold transition border ${
-                        date !== todayIso
-                          ? 'bg-[#1E5336] text-white border-[#1E5336]'
-                          : 'bg-white text-[#6B756B] border-[#222222]/20 hover:border-[#1E5336]'
-                      }`}
+                      className={`rounded-none px-3 py-2.5 text-xs font-bold transition border ${date !== todayIso
+                        ? 'bg-[#1E5336] text-white border-[#1E5336]'
+                        : 'bg-white text-[#6B756B] border-[#222222]/20 hover:border-[#1E5336]'
+                        }`}
                     >
                       Tomorrow
                     </button>
@@ -698,9 +682,8 @@ function BookingContent() {
                     </span>
                   </div>
                   <span
-                    className={`text-sm font-bold ${
-                      isTimeOrderValid ? 'text-[#1E5336]' : 'text-rose-600'
-                    }`}
+                    className={`text-sm font-bold ${isTimeOrderValid ? 'text-[#1E5336]' : 'text-rose-600'
+                      }`}
                   >
                     {isTimeOrderValid
                       ? `${durationHours} Hour${durationHours === 1 ? '' : 's'} (${durationMinutes} mins)`
@@ -773,13 +756,12 @@ function BookingContent() {
                           setStartTime(slot)
                           setEndTime(calculateEndTime(slot, 2))
                         }}
-                        className={`rounded-none p-2 text-center text-xs transition border ${
-                          isTaken
-                            ? 'bg-rose-50 border-rose-200 text-rose-500 cursor-not-allowed line-through'
-                            : isCurrentSelection
+                        className={`rounded-none p-2 text-center text-xs transition border ${isTaken
+                          ? 'bg-rose-50 border-rose-200 text-rose-500 cursor-not-allowed line-through'
+                          : isCurrentSelection
                             ? 'bg-[#1E5336] border-[#1E5336] text-white font-bold shadow-xs'
                             : 'bg-white border-[#222222]/15 text-[#222222] hover:border-[#1E5336]'
-                        }`}
+                          }`}
                       >
                         <p className="font-semibold">{slot}</p>
                         <p className="text-[9px] uppercase tracking-[0.12em] mt-0.5">
@@ -1002,11 +984,10 @@ function BookingContent() {
                           <div
                             key={paddle.id}
                             onClick={() => setSelectedPaddleId(paddle.id)}
-                            className={`cursor-pointer rounded-lg border p-3 transition ${
-                              selectedPaddleId === paddle.id
-                                ? 'border-[#1E5336] bg-[#1E5336]/5 ring-1 ring-[#1E5336]'
-                                : 'border-[#222222]/15 hover:border-[#1E5336]'
-                            }`}
+                            className={`cursor-pointer rounded-lg border p-3 transition ${selectedPaddleId === paddle.id
+                              ? 'border-[#1E5336] bg-[#1E5336]/5 ring-1 ring-[#1E5336]'
+                              : 'border-[#222222]/15 hover:border-[#1E5336]'
+                              }`}
                           >
                             <div className="flex justify-between items-start">
                               <div>
@@ -1034,10 +1015,10 @@ function BookingContent() {
                     {!name || !contact || !email
                       ? 'Please complete contact details and attach your payment receipt.'
                       : !paymentReceiptUrl
-                      ? 'Payment receipt upload is strictly required to review booking.'
-                      : isUploadingReceipt
-                      ? 'Uploading payment receipt... please wait.'
-                      : 'Please provide valid information to proceed.'}
+                        ? 'Payment receipt upload is strictly required to review booking.'
+                        : isUploadingReceipt
+                          ? 'Uploading payment receipt... please wait.'
+                          : 'Please provide valid information to proceed.'}
                   </span>
                 </div>
               )}
@@ -1156,11 +1137,10 @@ function BookingContent() {
                 <button
                   type="button"
                   onClick={() => setPayment('Online Payment')}
-                  className={`rounded-none border p-3.5 text-left transition ${
-                    payment === 'Online Payment'
-                      ? 'border-[#1E5336] bg-[#1E5336]/10 ring-1 ring-[#1E5336]'
-                      : 'border-[#222222]/15 bg-white hover:border-[#1E5336]'
-                  }`}
+                  className={`rounded-none border p-3.5 text-left transition ${payment === 'Online Payment'
+                    ? 'border-[#1E5336] bg-[#1E5336]/10 ring-1 ring-[#1E5336]'
+                    : 'border-[#222222]/15 bg-white hover:border-[#1E5336]'
+                    }`}
                 >
                   <p className="font-bold text-xs text-[#1E5336]">Online Payment</p>
                   <p className="text-[10px] text-[#6B756B] mt-0.5">GCash</p>
@@ -1169,11 +1149,10 @@ function BookingContent() {
                 <button
                   type="button"
                   onClick={() => setPayment('Pay at Counter')}
-                  className={`rounded-none border p-3.5 text-left transition ${
-                    payment === 'Pay at Counter'
-                      ? 'border-[#1E5336] bg-[#1E5336]/10 ring-1 ring-[#1E5336]'
-                      : 'border-[#222222]/15 bg-white hover:border-[#1E5336]'
-                  }`}
+                  className={`rounded-none border p-3.5 text-left transition ${payment === 'Pay at Counter'
+                    ? 'border-[#1E5336] bg-[#1E5336]/10 ring-1 ring-[#1E5336]'
+                    : 'border-[#222222]/15 bg-white hover:border-[#1E5336]'
+                    }`}
                 >
                   <p className="font-bold text-xs text-[#1E5336]">Pay at Counter</p>
                   <p className="text-[10px] text-[#6B756B] mt-0.5">Pay in cash upon arrival</p>

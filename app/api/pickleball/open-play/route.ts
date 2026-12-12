@@ -29,7 +29,7 @@ export async function POST(request: Request) {
       const state = await getPickleballStateDocument()
       const newSession = {
         id: `ops-${Date.now().toString().slice(-4)}`,
-        court: sessionData?.court || 'Court 1',
+        court: sessionData?.court || 'Before',
         date: sessionData?.date || new Date().toISOString().split('T')[0],
         dayOfWeek: sessionData?.dayOfWeek || 'Monday',
         startTime: sessionData?.startTime || '5:00 PM',
@@ -47,8 +47,15 @@ export async function POST(request: Request) {
       return NextResponse.json(newSession, { status: 201 })
     }
 
-    // 2. Add directly to Rotation Queue (Admin or Player)
+    // 2. Add directly to Rotation Queue (Admin / Staff Only)
     if (action === 'add_to_queue') {
+      const session = await getSession()
+      if (!session || !hasPickleballStaffAccess(session)) {
+        return NextResponse.json(
+          { error: 'Unauthorized. Only Admin can add players directly to rotation queue.' },
+          { status: 403 }
+        )
+      }
       if (!playerData || !playerData.name || !playerData.name.trim()) {
         return NextResponse.json({ error: 'Player name is required' }, { status: 400 })
       }
@@ -236,5 +243,40 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: true })
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Failed to update session' }, { status: 500 })
+  }
+}
+
+export async function DELETE(request: Request) {
+  const session = await getSession()
+  if (!session || !hasPickleballStaffAccess(session)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+  }
+
+  try {
+    const { searchParams } = new URL(request.url)
+    let targetId = searchParams.get('id') || searchParams.get('sessionId')
+
+    if (!targetId) {
+      const body = await request.json().catch(() => ({}))
+      targetId = body?.id || body?.sessionId || null
+    }
+
+    if (!targetId) {
+      return NextResponse.json({ error: 'Session ID is required' }, { status: 400 })
+    }
+
+    const state = await getPickleballStateDocument()
+    state.openPlaySessions = (state.openPlaySessions || []).filter(
+      (s: any) => s && s.id !== targetId
+    )
+
+    const saved = await savePickleballStateDocument(state)
+    return NextResponse.json({
+      ok: true,
+      deletedId: targetId,
+      updatedAt: (saved as any)?.updatedAt || new Date().toISOString(),
+    })
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message || 'Failed to delete session' }, { status: 500 })
   }
 }

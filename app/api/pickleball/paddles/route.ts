@@ -5,6 +5,7 @@ import {
   updatePaddle,
   deletePaddle,
   getPaddleRentals,
+  rentPaddleAtomic,
   returnPaddleRental,
   updatePaddleRentalStatus,
 } from '@/lib/pickleball/service'
@@ -16,8 +17,35 @@ export async function GET(request: Request) {
     const view = searchParams.get('view')
 
     if (view === 'rentals') {
+      const session = await getSession()
+      if (!session || !hasPickleballStaffAccess(session)) {
+        return NextResponse.json({ error: 'Unauthorized to view rental customer records.' }, { status: 403 })
+      }
       const rentals = await getPaddleRentals()
       return NextResponse.json(rentals)
+    }
+
+    if (view === 'availability') {
+      const paddleId = searchParams.get('paddleId')
+      const date = searchParams.get('date') || new Date().toISOString().split('T')[0]
+      const rentals = await getPaddleRentals()
+      const slots = rentals
+        .filter(
+          (r) =>
+            (!paddleId || r.paddleId === paddleId) &&
+            r.date === date &&
+            r.status !== 'Returned' &&
+            r.status !== 'Cancelled'
+        )
+        .map((r) => ({
+          paddleId: r.paddleId,
+          date: r.date,
+          startTime: r.startTime || r.time,
+          endTime: r.endTime || r.duration,
+          quantity: r.quantity || 1,
+          status: r.status,
+        }))
+      return NextResponse.json({ date, slots })
     }
 
     const paddles = await getPaddles()
@@ -28,13 +56,28 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const session = await getSession()
-  if (!session || !hasPickleballStaffAccess(session)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
-  }
-
   try {
     const body = await request.json()
+
+    // Public-safe customer paddle checkout
+    if (body.action === 'rent_paddle') {
+      if (!body.paddleId || !body.renterName || !String(body.renterName).trim()) {
+        return NextResponse.json(
+          { error: 'Paddle selection and renter name are required.' },
+          { status: 400 }
+        )
+      }
+      const result = await rentPaddleAtomic(body)
+      if (!result.success) {
+        return NextResponse.json({ error: result.error || 'Rental failed' }, { status: 409 })
+      }
+      return NextResponse.json(result, { status: 201 })
+    }
+
+    const session = await getSession()
+    if (!session || !hasPickleballStaffAccess(session)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+    }
 
     if (body.action === 'return_rental' || (body.rentalId && body.status === 'Returned')) {
       const rentalId = body.rentalId || body.id
@@ -75,10 +118,15 @@ export async function PATCH(request: Request) {
       return NextResponse.json(result)
     }
 
-    // Handle rental status update
+    // Handle rental status / fees / damage notes update
     if (body.action === 'update_rental_status' && body.rentalId) {
-      await updatePaddleRentalStatus(body.rentalId, body.status)
-      return NextResponse.json({ ok: true })
+      const result = await updatePaddleRentalStatus(body.rentalId, body.status, {
+        lateFee: body.lateFee,
+        damageNotes: body.damageNotes,
+        depositAmount: body.depositAmount,
+        paymentStatus: body.paymentStatus,
+      })
+      return NextResponse.json(result)
     }
 
     const { id, ...updates } = body
