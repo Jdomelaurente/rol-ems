@@ -3,6 +3,8 @@ import type { Prisma } from '@/lib/generated/prisma/client'
 import { prisma } from '@/lib/prisma'
 import { bookingsOverlap, isActiveBooking } from '@/lib/booking-overlap'
 import { sendReceiptEmail } from '@/lib/email'
+import { requireApiAuth } from '@/lib/auth/rbac'
+import { isValidOrigin } from '@/lib/auth/auth-service'
 
 const PAGE_SIZE = 5
 const MAX_PAGE_SIZE = 50
@@ -18,6 +20,12 @@ const isPageView = (value: string): value is PageView =>
   (PAGE_VIEWS as readonly string[]).includes(value)
 
 export async function POST(req: NextRequest) {
+  if (!isValidOrigin(req)) {
+    return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 })
+  }
+  const auth = await requireApiAuth()
+  if (!auth.ok) return auth.response
+
   try {
     const body = await req.json()
     const { facility, itemName, date, time, nights, hours, guests, name, contact, email, validIdUrl, paymentReceiptUrl, amount, payment, reference } = body
@@ -76,6 +84,7 @@ export async function POST(req: NextRequest) {
           email: email || null,
           validIdUrl: validIdUrl || null,
           paymentReceiptUrl: receipt || null,
+          userId: auth.userId,
           amount: amount || 0,
           payment: payment || 'cash',
           status: isCash ? 'confirmed' : 'pending',

@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { courts, courtSchedule, isSamePickleballCourt } from '@/lib/data'
 import type { Court } from '@/lib/data'
 import { usePickleball } from '@/context/PickleballContext'
+import { useAuth } from '@/context/AuthContext'
 import { addBooking } from '@/lib/bookings'
 import ConsentCheckbox from '@/components/legal/ConsentCheckbox'
 import Navbar from '@/components/layout/Navbar'
@@ -93,6 +94,7 @@ function BookingContent() {
   const searchParams = useSearchParams()
   const courtParam = searchParams.get('court')
   const router = useRouter()
+  const { user, guardAuthAction } = useAuth()
 
   const now = new Date()
   const today = new Date()
@@ -146,6 +148,14 @@ function BookingContent() {
   const [receiptFileName, setReceiptFileName] = useState('')
 
   const handleReceiptUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!user) {
+      guardAuthAction({
+        actionLabel: 'upload a payment receipt and book your court',
+        pendingActionKey: 'book_court',
+        onAuthenticated: () => {},
+      })
+      return
+    }
     const file = e.target.files?.[0]
     if (!file) return
     setReceiptUploadError('')
@@ -278,7 +288,19 @@ function BookingContent() {
     !isUploadingReceipt
   const currentIndex = steps.findIndex((s) => s.key === step)
 
-  const go = (s: Step) => setStep(s)
+  const go = (s: Step) => {
+    if ((s === 'details' || s === 'review') && !user) {
+      guardAuthAction({
+        actionLabel: selectedCourt ? `book ${selectedCourt.name}` : 'book a pickleball court',
+        pendingActionKey: 'book_court',
+        onAuthenticated: () => {
+          setStep(s)
+        },
+      })
+      return
+    }
+    setStep(s)
+  }
 
   const goBack = () => {
     if (step === 'schedule') go('courts')
@@ -364,6 +386,16 @@ function BookingContent() {
   }
 
   const confirm = async () => {
+    guardAuthAction({
+      actionLabel: 'confirm your pickleball court reservation',
+      pendingActionKey: 'book_court',
+      onAuthenticated: async () => {
+        await executeConfirm()
+      },
+    })
+  }
+
+  const executeConfirm = async () => {
     setPaying(true)
     let record
     try {
@@ -502,8 +534,24 @@ function BookingContent() {
         {step === 'courts' && (
           <CourtsSection
             onSelectCourt={(court) => {
-              setSelectedCourt(court)
-              setStep('schedule')
+              guardAuthAction({
+                actionLabel: `book ${court.name}`,
+                pendingActionKey: 'book_court',
+                onAuthenticated: () => {
+                  setSelectedCourt(court)
+                  setStep('schedule')
+                },
+              })
+            }}
+            onJoinOpenPlaySession={(session) => {
+              guardAuthAction({
+                actionLabel: `join the ${session.court} Open Play session`,
+                pendingActionKey: 'join_open_play',
+                returnTo: '/pickleball/open-play',
+                onAuthenticated: () => {
+                  router.push('/pickleball/open-play')
+                },
+              })
             }}
             title="Pickleball Courts"
             subtitle="Championship outdoor courts equipped with regulation markings, kitchen lines, and premium LED lighting."

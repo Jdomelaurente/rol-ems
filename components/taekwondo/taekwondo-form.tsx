@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, CircleCheck, Download, ExternalLink, Loader2, Wallet } from 'lucide-react'
 import { taekwondoOptions } from '@/lib/data'
 import { addBooking, getBookedTimes, isTimeTaken } from '@/lib/bookings'
+import { useAuth } from '@/context/AuthContext'
 import ConsentCheckbox from '@/components/legal/ConsentCheckbox'
 
 type Step = 'schedule' | 'details' | 'review' | 'confirm'
@@ -22,6 +23,7 @@ const steps: { key: Step; label: string }[] = [
 ]
 
 export default function TaekwondoBookingForm({ onDone }: { onDone: () => void }) {
+  const { guardAuthAction } = useAuth()
   const [step, setStep] = useState<Step>('schedule')
   const [floor, setFloor] = useState(taekwondoOptions[0])
   const [date, setDate] = useState('')
@@ -139,6 +141,16 @@ export default function TaekwondoBookingForm({ onDone }: { onDone: () => void })
     (step === 'review' && consent)
 
   const doCheckout = async () => {
+    guardAuthAction({
+      actionLabel: 'complete your Taekwondo floor booking',
+      pendingActionKey: 'book_taekwondo',
+      onAuthenticated: async () => {
+        await executeCheckout()
+      },
+    })
+  }
+
+  const executeCheckout = async () => {
     setPaying(true)
     let record: any
     try {

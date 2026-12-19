@@ -4,12 +4,14 @@ import React, { useState } from 'react'
 import Link from 'next/link'
 import { usePickleball } from '@/context/PickleballContext'
 import { Paddle, PaddleType, PaymentMethod } from '@/lib/data'
+import { useAuth } from '@/context/AuthContext'
 import ConsentCheckbox from '@/components/legal/ConsentCheckbox'
 import Navbar from '@/components/layout/Navbar'
 import { Disc, ShieldCheck, Zap, Layers, Filter, CheckCircle2, Clock, CalendarCheck, Users, Trophy, ShoppingBag } from 'lucide-react'
 
 export default function PaddleRentalPage() {
   const { paddles, paddleRentals, openPlaySessions, rentPaddle } = usePickleball()
+  const { guardAuthAction } = useAuth()
   const [selectedType, setSelectedType] = useState<string>('All')
   const [selectedPaddle, setSelectedPaddle] = useState<Paddle | null>(null)
   const [isRentModalOpen, setIsRentModalOpen] = useState(false)
@@ -30,10 +32,16 @@ export default function PaddleRentalPage() {
   )
 
   const handleOpenRentModal = (paddle: Paddle) => {
-    setSelectedPaddle(paddle)
-    setSuccessMessage(null)
-    setConsent(false)
-    setIsRentModalOpen(true)
+    guardAuthAction({
+      actionLabel: `rent ${paddle.name}`,
+      pendingActionKey: 'rent_paddle',
+      onAuthenticated: () => {
+        setSelectedPaddle(paddle)
+        setSuccessMessage(null)
+        setConsent(false)
+        setIsRentModalOpen(true)
+      },
+    })
   }
 
   const handleConfirmRental = (e: React.FormEvent) => {

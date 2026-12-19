@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { getPickleballStateDocument, savePickleballStateDocument } from '@/lib/pickleball/service'
 import { getSession, hasPickleballStaffAccess } from '@/lib/auth/session'
+import { requireApiAuth } from '@/lib/auth/rbac'
+import { isValidOrigin } from '@/lib/auth/auth-service'
 
 export async function GET() {
   try {
@@ -15,6 +17,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!isValidOrigin(request)) {
+    return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 })
+  }
   try {
     const body = await request.json()
     const { action, sessionData, playerData, sessionId } = body
@@ -100,8 +105,11 @@ export async function POST(request: Request) {
       return NextResponse.json(newPlayer, { status: 201 })
     }
 
-    // 3. User Register / Join Open Play Session
+    // 3. User Register / Join Open Play Session (requires login)
     if (action === 'register_player' || action === 'join_session') {
+      const auth = await requireApiAuth()
+      if (!auth.ok) return auth.response
+
       if (!playerData || !playerData.name || !playerData.name.trim()) {
         return NextResponse.json({ error: 'Player name is required' }, { status: 400 })
       }
@@ -152,6 +160,7 @@ export async function POST(request: Request) {
       const nextPlayerIds = {
         ...(sessionObj.playerIds || {}),
         [pName]: {
+          userId: auth.userId,
           validIdUrl: validId,
           paymentMethod: playerData.paymentMethod || 'Pay at Counter',
           registeredAt: new Date().toISOString(),
@@ -182,6 +191,7 @@ export async function POST(request: Request) {
       )
       const queuePlayerRecord = {
         id: existingQIdx >= 0 ? state.aiQueuePlayers[existingQIdx].id : `aiq-${Date.now().toString().slice(-4)}`,
+        userId: auth.userId,
         name: pName,
         sport: 'Pickleball',
         wins: existingQIdx >= 0 ? state.aiQueuePlayers[existingQIdx].wins : 0,

@@ -3,6 +3,7 @@
 import React, { useState, Suspense } from 'react'
 import Link from 'next/link'
 import { usePickleball } from '@/context/PickleballContext'
+import { useAuth } from '@/context/AuthContext'
 import { OpenPlaySession } from '@/lib/data'
 import {
   Users,
@@ -23,6 +24,7 @@ function OpenPlayContent() {
     joinOpenPlaySession,
     rentPaddle,
   } = usePickleball()
+  const { user, guardAuthAction } = useAuth()
 
   // Join Open Play Session Modal State
   const [selectedSession, setSelectedSession] = useState<OpenPlaySession | null>(null)
@@ -50,6 +52,14 @@ function OpenPlayContent() {
   } | null>(null)
 
   const handleIdUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!user) {
+      guardAuthAction({
+        actionLabel: 'upload a valid ID and join Open Play',
+        pendingActionKey: 'join_open_play',
+        onAuthenticated: () => {},
+      })
+      return
+    }
     const file = e.target.files?.[0]
     if (!file) return
     setIdUploadError('')
@@ -105,24 +115,38 @@ function OpenPlayContent() {
   }
 
   const handleOpenJoinModal = (session: OpenPlaySession) => {
-    setSelectedSession(session)
-    setFeedback(null)
-    setPlayerName('')
-    setPlayerContact('')
-    setFacePhoto('')
-    setValidIdUrl('')
-    setValidIdPreview('')
-    setIdFileName('')
-    setIdUploadError('')
-    setPaymentRefNumber('')
-    setWantPaddleRental(false)
-    setSelectedPaddleId('')
-    setPaymentMethod('Pay at Counter')
-    setIsJoinModalOpen(true)
+    guardAuthAction({
+      actionLabel: 'join this Open Play session',
+      pendingActionKey: 'join_open_play',
+      onAuthenticated: () => {
+        setSelectedSession(session)
+        setFeedback(null)
+        setPlayerName(user?.displayName || user?.username || '')
+        setPlayerContact(user?.phone || '')
+        setFacePhoto('')
+        setValidIdUrl('')
+        setValidIdPreview('')
+        setIdFileName('')
+        setIdUploadError('')
+        setPaymentRefNumber('')
+        setWantPaddleRental(false)
+        setSelectedPaddleId('')
+        setPaymentMethod('Pay at Counter')
+        setIsJoinModalOpen(true)
+      },
+    })
   }
 
   const handleConfirmJoin = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!user) {
+      guardAuthAction({
+        actionLabel: 'join this Open Play session',
+        pendingActionKey: 'join_open_play',
+        onAuthenticated: () => {},
+      })
+      return
+    }
     if (!selectedSession || !playerName.trim() || isSubmitting) return
 
     if (!validIdUrl) {
@@ -340,10 +364,10 @@ function OpenPlayContent() {
                       <button
                         type="button"
                         onClick={() => handleOpenJoinModal(session)}
-                        className="w-full rounded-md bg-[#1E5336] py-2.5 text-[11px] uppercase tracking-[0.14em] font-bold text-[#FDFBF7] hover:bg-[#153d27] transition shadow-xs flex items-center justify-center gap-1.5"
+                        className="w-full rounded-md bg-[#1E5336] py-2.5 text-[11px] uppercase tracking-[0.14em] font-bold text-[#FDFBF7] hover:bg-[#153d27] transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Users size={14} />
-                        <span>Join Session</span>
+                        <span>{user ? 'Join Session' : 'Log In to Join Session'}</span>
                       </button>
                     </div>
                   </div>

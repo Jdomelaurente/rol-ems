@@ -1,6 +1,6 @@
 'use client'
 
-import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react'
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { defaultSiteContent, sanitizeSiteContent, type SiteContent } from '@/lib/site-content'
 
 interface SiteContentContextType {
@@ -19,6 +19,8 @@ export const SiteContentProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [loaded, setLoaded] = useState(false)
   const channelRef = useRef<BroadcastChannel | null>(null)
   const savingRef = useRef(false)
+  const dirtyRef = useRef(false)
+  const lastSyncAtRef = useRef(0)
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const load = useCallback(async () => {
@@ -26,6 +28,8 @@ export const SiteContentProvider: React.FC<{ children: React.ReactNode }> = ({ c
       const res = await fetch('/api/site/state', { cache: 'no-store' })
       if (!res.ok) throw new Error(`Failed to fetch site content: ${res.status}`)
       const parsed = await res.json()
+      dirtyRef.current = false
+      lastSyncAtRef.current = Date.now()
       setContent(sanitizeSiteContent(parsed))
     } catch (e) {
       console.warn('Site content sync notice:', e)
@@ -39,12 +43,16 @@ export const SiteContentProvider: React.FC<{ children: React.ReactNode }> = ({ c
     channelRef.current = channel
 
     const onFocus = () => {
-      if (!savingRef.current) load()
+      if (!savingRef.current && !dirtyRef.current && Date.now() - lastSyncAtRef.current > 5000) {
+        void load()
+      }
     }
 
     if (channel) {
       channel.onmessage = (event: MessageEvent) => {
-        if (event.data === 'refresh' && !savingRef.current) load()
+        if (event.data === 'refresh' && !savingRef.current && !dirtyRef.current) {
+          void load()
+        }
       }
     }
 
@@ -59,9 +67,10 @@ export const SiteContentProvider: React.FC<{ children: React.ReactNode }> = ({ c
   }, [load])
 
   useEffect(() => {
-    if (!loaded) return
+    if (!loaded || !dirtyRef.current) return
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
     saveTimerRef.current = setTimeout(async () => {
+      if (!dirtyRef.current) return
       savingRef.current = true
       try {
         await fetch('/api/site/state', {
@@ -69,6 +78,8 @@ export const SiteContentProvider: React.FC<{ children: React.ReactNode }> = ({ c
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(content),
         })
+        dirtyRef.current = false
+        lastSyncAtRef.current = Date.now()
         channelRef.current?.postMessage('refresh')
       } catch (e) {
         console.error('Failed to save site content', e)
@@ -79,15 +90,22 @@ export const SiteContentProvider: React.FC<{ children: React.ReactNode }> = ({ c
   }, [loaded, content])
 
   const update = useCallback(<K extends keyof SiteContent>(section: K, value: SiteContent[K]) => {
+    dirtyRef.current = true
     setContent((prev) => ({ ...prev, [section]: value }))
   }, [])
 
   const resetContent = useCallback(() => {
+    dirtyRef.current = true
     setContent(defaultSiteContent)
   }, [])
 
+  const contextValue = useMemo(
+    () => ({ content, loaded, update, resetContent }),
+    [content, loaded, update, resetContent]
+  )
+
   return (
-    <SiteContentContext.Provider value={{ content, loaded, update, resetContent }}>
+    <SiteContentContext.Provider value={contextValue}>
       {children}
     </SiteContentContext.Provider>
   )

@@ -83,7 +83,8 @@ const allNavGroups: NavGroup[] = [
     label: 'System & Team',
     icon: ShieldCheck,
     items: [
-      { href: '/admin/users', label: 'Admin & Staff Roles' },
+      { href: '/admin/users', label: 'Users, RBAC & Audit' },
+      { href: '/admin/titles', label: 'Titles & Badges' },
       { href: '/admin/site', label: 'Site Content' },
     ],
   },
@@ -142,7 +143,7 @@ export default function AdminSidebar({
           setCurrentUser(data)
         }
       })
-      .catch(() => {})
+      .catch(() => { })
 
     return () => {
       mounted = false
@@ -197,9 +198,8 @@ export default function AdminSidebar({
   const navBody = (
     <>
       <div
-        className={`flex items-center border-b border-[#222222]/10 ${
-          collapsed ? 'justify-center px-0 py-5' : 'justify-between px-6 py-5'
-        }`}
+        className={`flex items-center border-b border-[#222222]/10 ${collapsed ? 'justify-center px-0 py-5' : 'justify-between px-6 py-5'
+          }`}
       >
         {collapsed ? (
           <button
@@ -238,13 +238,11 @@ export default function AdminSidebar({
           href="/admin/dashboard"
           onClick={() => setMobileOpen(false)}
           title={collapsed ? 'Dashboard' : undefined}
-          className={`mb-1 flex items-center gap-3 border-l-2 px-3 py-2.5 text-[10px] uppercase tracking-[0.16em] transition ${
-            collapsed ? 'justify-center px-0' : ''
-          } ${
-            dashboardActive
+          className={`mb-1 flex items-center gap-3 border-l-2 px-3 py-2.5 text-[10px] uppercase tracking-[0.16em] transition ${collapsed ? 'justify-center px-0' : ''
+            } ${dashboardActive
               ? 'border-[#1E5336] bg-[#1E5336]/10 font-bold text-[#1E5336]'
               : 'border-transparent text-[#6B756B] hover:border-[#1E5336]/40 hover:text-[#1E5336]'
-          }`}
+            }`}
         >
           <LayoutDashboard size={15} />
           {!collapsed && 'Dashboard'}
@@ -263,13 +261,11 @@ export default function AdminSidebar({
                   onClick={() => handleGroupClick(group.key)}
                   title={collapsed ? group.label : undefined}
                   aria-expanded={open}
-                  className={`flex w-full items-center gap-3 border-l-2 px-3 py-2.5 text-[10px] uppercase tracking-[0.16em] transition ${
-                    collapsed ? 'justify-center px-0' : ''
-                  } ${
-                    groupActive
+                  className={`flex w-full items-center gap-3 border-l-2 px-3 py-2.5 text-[10px] uppercase tracking-[0.16em] transition ${collapsed ? 'justify-center px-0' : ''
+                    } ${groupActive
                       ? 'border-[#1E5336] bg-[#1E5336]/5 font-bold text-[#1E5336]'
                       : 'border-transparent text-[#6B756B] hover:border-[#1E5336]/40 hover:text-[#1E5336]'
-                  }`}
+                    }`}
                 >
                   <group.icon size={15} />
                   {!collapsed && (
@@ -301,11 +297,10 @@ export default function AdminSidebar({
                           key={item.href}
                           href={item.href}
                           onClick={() => setMobileOpen(false)}
-                          className={`block px-3 py-1.5 text-[10px] uppercase tracking-[0.14em] transition ${
-                            isItemActive(pathname, item.href)
+                          className={`block px-3 py-1.5 text-[10px] uppercase tracking-[0.14em] transition ${isItemActive(pathname, item.href)
                               ? 'font-bold text-[#1E5336]'
                               : 'text-[#6B756B] hover:text-[#1E5336]'
-                          }`}
+                            }`}
                         >
                           {item.label}
                         </Link>
@@ -332,9 +327,8 @@ export default function AdminSidebar({
           onClick={handleLogout}
           disabled={signingOut}
           title={collapsed ? 'Sign out' : undefined}
-          className={`flex items-center gap-3 px-3 py-2.5 text-[10px] uppercase tracking-[0.16em] text-[#6B756B] transition hover:text-red-700 disabled:opacity-60 ${
-            collapsed ? 'w-full justify-center px-0' : 'w-full'
-          }`}
+          className={`flex items-center gap-3 px-3 py-2.5 text-[10px] uppercase tracking-[0.16em] text-[#6B756B] transition hover:text-red-700 disabled:opacity-60 ${collapsed ? 'w-full justify-center px-0' : 'w-full'
+            }`}
         >
           <LogOut size={15} />
           {!collapsed && (signingOut ? 'Signing out…' : 'Sign out')}
@@ -372,9 +366,8 @@ export default function AdminSidebar({
 
       {/* Desktop sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-[#222222]/10 bg-[#FDFBF7] transition-[width] duration-300 md:flex ${
-          collapsed ? 'w-16' : 'w-64'
-        }`}
+        className={`fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-[#222222]/10 bg-[#FDFBF7] transition-[width] duration-300 md:flex ${collapsed ? 'w-16' : 'w-64'
+          }`}
       >
         {navBody}
       </aside>

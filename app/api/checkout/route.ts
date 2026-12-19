@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireApiAuth } from '@/lib/auth/rbac'
+import { isValidOrigin } from '@/lib/auth/auth-service'
 
 export async function POST(req: NextRequest) {
+  if (!isValidOrigin(req)) {
+    return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 })
+  }
+  const auth = await requireApiAuth()
+  if (!auth.ok) return auth.response
+
   const body = await req.json()
   const { name, contact, email, amount, description, metadata, cancelUrl, successUrl } = body
 
@@ -27,6 +35,7 @@ export async function POST(req: NextRequest) {
   const mergedMetadata = {
     ...(metadata || {}),
     reference,
+    userId: auth.userId,
     description: description || 'ROL-EMS booking',
     ...(email ? { email } : {}),
   }

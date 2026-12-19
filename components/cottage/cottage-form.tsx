@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Download, ExternalLink, Loader2, Wallet } from 'lucide-react'
 import { useCottageCatalog } from '@/context/CottageContext'
+import { useAuth } from '@/context/AuthContext'
 import { peso, ratePrice, type CatalogOption } from '@/lib/cottage-catalog'
 import { addBooking, getBlockedDates, getBookedTimes, type BookingRecord } from '@/lib/bookings'
 import ConsentCheckbox from '@/components/legal/ConsentCheckbox'
@@ -40,6 +41,7 @@ export default function CottageBookingForm({
   onSite?: boolean
 }) {
   const { catalog, loaded } = useCottageCatalog()
+  const { user, guardAuthAction } = useAuth()
   const cottageOptions = catalog.cottages.filter((c) => c.active)
   const eventVenues = catalog.venues.filter((v) => v.active)
   const cottageAddOns = catalog.cottageAddOns.filter((a) => a.active)
@@ -149,8 +151,17 @@ export default function CottageBookingForm({
   }
 
   const goNext = () => {
-    if (step === 'type') setStep('schedule')
-    else if (step === 'schedule') setStep('details')
+    if (step === 'type') {
+      guardAuthAction({
+        actionLabel: kind === 'event' ? 'book an event venue' : 'book a cottage',
+        pendingActionKey: 'book_cottage',
+        onAuthenticated: () => {
+          setStep('schedule')
+        },
+      })
+      return
+    }
+    if (step === 'schedule') setStep('details')
     else if (step === 'details') setStep('review')
   }
 
@@ -227,6 +238,16 @@ export default function CottageBookingForm({
     (step === 'review' && consent && (chargeAmount > 0 || payment === 'cash'))
 
   const doCheckout = async () => {
+    guardAuthAction({
+      actionLabel: 'complete your cottage/event reservation',
+      pendingActionKey: 'book_cottage',
+      onAuthenticated: async () => {
+        await executeCheckout()
+      },
+    })
+  }
+
+  const executeCheckout = async () => {
     setPaying(true)
     let record: BookingRecord
     try {
@@ -781,6 +802,8 @@ export default function CottageBookingForm({
               <><Loader2 size={14} className="animate-spin" /> Starting payment…</>
             ) : step === 'review' ? (
               payment === 'online' ? 'Pay now' : 'Confirm & book'
+            ) : step === 'type' && !user ? (
+              <>Log In to Book <ArrowRight size={14} /></>
             ) : (
               <>Continue <ArrowRight size={14} /></>
             )}

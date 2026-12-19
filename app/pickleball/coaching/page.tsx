@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react'
 import { usePickleball } from '@/context/PickleballContext'
+import { useAuth } from '@/context/AuthContext'
 import { Coach } from '@/lib/data'
 import Navbar from '@/components/layout/Navbar'
 import {
@@ -20,6 +21,7 @@ import {
 
 export default function CoachingPage() {
   const { coaches = [], playerProgress = [], bookCoachingSession } = usePickleball()
+  const { guardAuthAction } = useAuth()
 
   const [selectedCoach, setSelectedCoach] = useState<Coach | null>(coaches[0] || null)
 
@@ -43,6 +45,18 @@ export default function CoachingPage() {
       })
       return
     }
+
+    guardAuthAction({
+      actionLabel: 'book your coaching session',
+      pendingActionKey: 'book_coach',
+      onAuthenticated: async () => {
+        await executeCoachingBooking()
+      },
+    })
+  }
+
+  const executeCoachingBooking = async () => {
+    if (!selectedCoach) return
 
     setIsBooking(true)
     setBookingFeedback(null)

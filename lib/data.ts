@@ -1188,6 +1188,7 @@ export type ShopOrderItem = {
 export type ShopOrder = {
   id: string
   orderNumber: string
+  userId?: string
   customerName: string
   customerPhone: string
   customerEmail?: string

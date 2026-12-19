@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getSession, hasPickleballStaffAccess } from '@/lib/auth/session'
+import { requireApiAuth } from '@/lib/auth/rbac'
 import {
   getAdminShopOverview,
   getPublicShopCatalog,
@@ -44,9 +45,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 })
     }
 
-    // Customer checkout order placement
+    // Customer checkout order placement requires login
     if (body.action === 'place_order') {
+      const auth = await requireApiAuth()
+      if (!auth.ok) return auth.response
+
       const result = await placeShopOrder({
+        userId: auth.userId,
         customerName: body.customerName,
         customerPhone: body.customerPhone,
         customerEmail: body.customerEmail,

@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { courts, isSamePickleballCourt } from '@/lib/data'
 import type { Court, OpenPlaySession } from '@/lib/data'
 import { usePickleball } from '@/context/PickleballContext'
+import { useAuth } from '@/context/AuthContext'
 import PickleballCourtIllustration from '@/components/pickleball/PickleballCourtIllustration'
 import ManageBookingModal from '@/components/pickleball/ManageBookingModal'
 import {
@@ -72,6 +73,7 @@ export default function CourtsSection({
   activeCourtId,
 }: CourtsSectionProps) {
   const router = useRouter()
+  const { user, guardAuthAction } = useAuth()
   const {
     reservations = [],
     openPlaySessions = [],
@@ -88,11 +90,18 @@ export default function CourtsSection({
   const todayIso = toIso(today)
 
   const handleBookCourt = (court: Court) => {
-    if (onSelectCourt) {
-      onSelectCourt(court)
-    } else if (showBookRedirect) {
-      router.push(`/pickleball/booking?court=${court.id}`)
-    }
+    guardAuthAction({
+      actionLabel: `book ${court.name}`,
+      pendingActionKey: 'book_court',
+      returnTo: `/pickleball/booking?court=${court.id}`,
+      onAuthenticated: () => {
+        if (onSelectCourt) {
+          onSelectCourt(court)
+        } else if (showBookRedirect) {
+          router.push(`/pickleball/booking?court=${court.id}`)
+        }
+      },
+    })
   }
 
   const handleOpenManageModal = (initialRef: string = '') => {
@@ -291,14 +300,14 @@ export default function CourtsSection({
                   <button
                     type="button"
                     onClick={() => handleBookCourt(court)}
-                    className={`w-full rounded-none py-2.5 text-[10px] uppercase tracking-[0.16em] transition shadow-xs flex items-center justify-center gap-2 ${
+                    className={`w-full rounded-none py-2.5 text-[10px] uppercase tracking-[0.16em] transition shadow-xs flex items-center justify-center gap-2 cursor-pointer ${
                       isAvailable
                         ? 'bg-[#1E5336] text-white hover:bg-[#153d27]'
                         : 'bg-[#E1A728] text-[#1E5336] hover:bg-[#c9921b]'
                     }`}
                   >
                     <Calendar size={14} />
-                    <span>Book {court.name}</span>
+                    <span>{user ? `Book ${court.name}` : `Log In to Book ${court.name}`}</span>
                   </button>
 
                   {/* Secondary Actions: View Schedule & Manage Booking */}
@@ -326,10 +335,14 @@ export default function CourtsSection({
                     <button
                       type="button"
                       onClick={() => onJoinOpenPlaySession(activeOpenPlay)}
-                      className="w-full rounded-none bg-blue-700 py-2 text-[10px] uppercase tracking-[0.14em] text-white hover:bg-blue-800 transition shadow-xs flex items-center justify-center gap-1.5"
+                      className="w-full rounded-none bg-blue-700 py-2 text-[10px] uppercase tracking-[0.14em] text-white hover:bg-blue-800 transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Users size={13} />
-                      <span>Join Open Play ({activeOpenPlay.players.length} Players)</span>
+                      <span>
+                        {user
+                          ? `Join Open Play (${activeOpenPlay.players.length} Players)`
+                          : `Log In to Join Open Play (${activeOpenPlay.players.length} Players)`}
+                      </span>
                     </button>
                   )}
                 </div>

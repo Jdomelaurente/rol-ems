@@ -6,6 +6,7 @@ import {
   cancelReservation,
 } from '@/lib/pickleball/service'
 import { getSession, hasPickleballStaffAccess } from '@/lib/auth/session'
+import { requireApiAuth } from '@/lib/auth/rbac'
 
 export async function GET(request: Request) {
   try {
@@ -29,6 +30,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireApiAuth()
+  if (!auth.ok) return auth.response
+
   try {
     const body = await request.json()
     if (!body.court || !body.customerName || !body.date || !body.time) {
@@ -45,6 +49,7 @@ export async function POST(request: Request) {
     }
 
     body.paymentReceiptUrl = receipt
+    body.userId = auth.userId
 
     const created = await createReservation(body)
     return NextResponse.json(created, { status: 201 })

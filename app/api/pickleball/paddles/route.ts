@@ -10,6 +10,7 @@ import {
   updatePaddleRentalStatus,
 } from '@/lib/pickleball/service'
 import { getSession, hasPickleballStaffAccess } from '@/lib/auth/session'
+import { requireApiAuth } from '@/lib/auth/rbac'
 
 export async function GET(request: Request) {
   try {
@@ -59,8 +60,11 @@ export async function POST(request: Request) {
   try {
     const body = await request.json()
 
-    // Public-safe customer paddle checkout
+    // Customer paddle checkout requires logged-in account
     if (body.action === 'rent_paddle') {
+      const auth = await requireApiAuth()
+      if (!auth.ok) return auth.response
+
       if (!body.paddleId || !body.renterName || !String(body.renterName).trim()) {
         return NextResponse.json(
           { error: 'Paddle selection and renter name are required.' },

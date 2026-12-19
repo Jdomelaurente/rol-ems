@@ -7,6 +7,7 @@ import {
   Menu, X, Trophy, CalendarCheck, Users, ShoppingBag,
   GraduationCap, ChevronDown, ListOrdered, Users2, Swords, ChevronRight, Disc, Calendar
 } from 'lucide-react'
+import { NavbarAccountMenu } from '@/components/auth/NavbarAccountMenu'
 
 export const tournamentSubLinks = [
   {
@@ -89,24 +90,24 @@ export default function Navbar() {
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 border-b border-[#222222]/10 bg-[#FDFBF7]">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-3.5">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 py-3">
         {/* Original Brand Logo */}
-        <Link href="/" className="font-serif text-lg tracking-[-0.05em] text-[#1E5336]">
+        <Link href="/" className="shrink-0 whitespace-nowrap font-serif text-lg tracking-[-0.05em] text-[#1E5336]">
           ROL-EMS <span className="font-sans text-xs tracking-[0.2em] text-[#E1A728]">×</span> REBAR
-          <span className="ml-2 block font-sans text-[9px] uppercase tracking-[0.2em] text-[#E1A728]">Pickleball Sports Center</span>
+          <span className="block font-sans text-[9px] uppercase tracking-[0.18em] text-[#E1A728]">Pickleball Sports Center</span>
         </Link>
 
         {/* Navigation items */}
-        <nav className="hidden items-center gap-1.5 lg:gap-2 md:flex">
+        <nav className="hidden items-center gap-1 xl:flex">
           {/* Courts */}
           <Link
             href="/pickleball/booking"
-            className={`flex items-center gap-1.5 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition ${isActive('/pickleball/booking')
+            className={`whitespace-nowrap flex items-center gap-1 px-2.5 py-2 text-[10px] font-bold uppercase tracking-[0.12em] transition ${isActive('/pickleball/booking')
               ? 'border-b-2 border-[#1E5336] text-[#1E5336]'
               : 'text-[#6B756B] hover:text-[#1E5336]'
               }`}
           >
-            <CalendarCheck size={14} />
+            <CalendarCheck size={13} />
             Courts
           </Link>
 
@@ -120,14 +121,14 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => setTournamentOpen((v) => !v)}
-              className={`flex items-center gap-1.5 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition ${isTournamentActive
+              className={`whitespace-nowrap flex items-center gap-1 px-2.5 py-2 text-[10px] font-bold uppercase tracking-[0.12em] transition ${isTournamentActive
                 ? 'border-b-2 border-[#1E5336] text-[#1E5336]'
                 : 'text-[#6B756B] hover:text-[#1E5336]'
                 }`}
               aria-haspopup="true"
               aria-expanded={tournamentOpen}
             >
-              <Trophy size={14} className={isTournamentActive ? 'text-[#E1A728]' : ''} />
+              <Trophy size={13} className={isTournamentActive ? 'text-[#E1A728]' : ''} />
               <span>Tournament</span>
               <ChevronDown
                 size={13}
@@ -182,24 +183,24 @@ export default function Navbar() {
           {/* Open Play */}
           <Link
             href="/pickleball/open-play"
-            className={`flex items-center gap-1.5 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition ${isActive('/pickleball/open-play')
+            className={`whitespace-nowrap flex items-center gap-1 px-2.5 py-2 text-[10px] font-bold uppercase tracking-[0.12em] transition ${isActive('/pickleball/open-play')
               ? 'border-b-2 border-[#1E5336] text-[#1E5336]'
               : 'text-[#6B756B] hover:text-[#1E5336]'
               }`}
           >
-            <Users size={14} />
+            <Users size={13} />
             Open Play
           </Link>
 
           {/* Coaching */}
           <Link
             href="/pickleball/coaching"
-            className={`flex items-center gap-1.5 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition ${isActive('/pickleball/coaching')
+            className={`whitespace-nowrap flex items-center gap-1 px-2.5 py-2 text-[10px] font-bold uppercase tracking-[0.12em] transition ${isActive('/pickleball/coaching')
               ? 'border-b-2 border-[#1E5336] text-[#1E5336]'
               : 'text-[#6B756B] hover:text-[#1E5336]'
               }`}
           >
-            <GraduationCap size={14} />
+            <GraduationCap size={13} />
             Coaching
           </Link>
 
@@ -213,15 +214,15 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => setShopOpen((v) => !v)}
-              className={`flex items-center gap-1.5 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition ${isShopActive
+              className={`whitespace-nowrap flex items-center gap-1 px-2.5 py-2 text-[10px] font-bold uppercase tracking-[0.12em] transition ${isShopActive
                 ? 'border-b-2 border-[#1E5336] text-[#1E5336]'
                 : 'text-[#6B756B] hover:text-[#1E5336]'
                 }`}
               aria-haspopup="true"
               aria-expanded={shopOpen}
             >
-              <ShoppingBag size={14} className={isShopActive ? 'text-[#E1A728]' : ''} />
-              <span>Shop & Paddle Rental</span>
+              <ShoppingBag size={13} className={isShopActive ? 'text-[#E1A728]' : ''} />
+              <span>Shop &amp; Rentals</span>
               <ChevronDown
                 size={13}
                 className={`transition-transform duration-200 ${shopOpen ? 'rotate-180 text-[#1E5336]' : 'text-[#6B756B]'}`}
@@ -274,28 +275,32 @@ export default function Navbar() {
 
           <Link
             href="/events"
-            className={`flex items-center gap-1.5 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition ${isActive('/events')
+            className={`whitespace-nowrap flex items-center gap-1 px-2.5 py-2 text-[10px] font-bold uppercase tracking-[0.12em] transition ${isActive('/events')
               ? 'border-b-2 border-[#1E5336] text-[#1E5336]'
               : 'text-[#6B756B] hover:text-[#1E5336]'
               }`}
           >
-            <Calendar size={14} />
+            <Calendar size={13} />
             Events
           </Link>
 
-          <span className="mx-2 h-6 w-px bg-[#222222]/15" aria-hidden="true" />
+          <span className="mx-1.5 h-5 w-px bg-[#222222]/15" aria-hidden="true" />
 
           <Link
             href="/"
-            className={`border-b border-[#1E5336] px-3 py-2 text-[11px] font-bold uppercase tracking-[0.14em] transition ${isActive('/') ? 'text-[#1E5336]' : 'text-[#222222] hover:text-[#1E5336]'
+            className={`whitespace-nowrap border-b border-[#1E5336] px-2 py-2 text-[10px] font-bold uppercase tracking-[0.12em] transition ${isActive('/') ? 'text-[#1E5336]' : 'text-[#222222] hover:text-[#1E5336]'
               }`}
           >
-            Back to home
+            Home
           </Link>
         </nav>
 
+        <div className="hidden shrink-0 items-center xl:flex">
+          <NavbarAccountMenu />
+        </div>
+
         {/* Mobile Toggle */}
-        <div className="flex items-center gap-3 md:hidden">
+        <div className="flex items-center gap-3 xl:hidden">
           <button
             className="p-1 text-[#222222]"
             onClick={() => setMobileOpen((v) => !v)}
@@ -308,7 +313,7 @@ export default function Navbar() {
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="max-h-[85vh] overflow-y-auto border-t border-[#222222]/10 bg-[#FDFBF7] px-6 py-4 md:hidden">
+        <div className="max-h-[85vh] overflow-y-auto border-t border-[#222222]/10 bg-[#FDFBF7] px-6 py-4 xl:hidden">
           <nav className="flex flex-col gap-2">
             {/* Courts */}
             <Link
@@ -443,6 +448,10 @@ export default function Navbar() {
             >
               Back to home
             </Link>
+
+            <div className="pt-3">
+              <NavbarAccountMenu onNavigate={() => setMobileOpen(false)} />
+            </div>
           </nav>
         </div>
       )}

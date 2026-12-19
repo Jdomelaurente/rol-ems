@@ -1,7 +1,9 @@
-export type AdminRole = 'owner' | 'super_admin' | 'pickleball_admin' | 'pickleball_staff'
+import { ACCESS_TOKEN_COOKIE, verifyAccessToken } from './jwt-edge'
+
+export type AdminRole = 'owner' | 'super_admin' | 'pickleball_admin' | 'pickleball_staff' | 'admin' | 'creator' | 'user'
 
 export type SessionPayload = {
-  userId: number
+  userId: number | string
   username: string
   role?: AdminRole | string
   exp: number
@@ -76,6 +78,20 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
 export async function getSession(): Promise<SessionPayload | null> {
   const { cookies } = await import('next/headers')
   const cookieStore = await cookies()
+
+  const accessCookie = cookieStore.get(ACCESS_TOKEN_COOKIE)?.value
+  if (accessCookie) {
+    const accessPayload = await verifyAccessToken(accessCookie)
+    if (accessPayload) {
+      return {
+        userId: accessPayload.sub,
+        username: accessPayload.username || accessPayload.sub,
+        role: accessPayload.role === 'admin' ? 'super_admin' : accessPayload.role,
+        exp: accessPayload.exp * 1000,
+      }
+    }
+  }
+
   const token = cookieStore.get(SESSION_COOKIE)?.value
   if (!token) return null
   return verifySessionToken(token)
@@ -83,12 +99,12 @@ export async function getSession(): Promise<SessionPayload | null> {
 
 export function isOwner(session: SessionPayload | null): boolean {
   if (!session) return false
-  return session.role === 'owner' || session.role === 'super_admin' || session.username === 'admin'
+  return session.role === 'owner' || session.role === 'super_admin' || session.role === 'admin' || session.username === 'admin'
 }
 
 export function isOwnerOrSuperAdmin(session: SessionPayload | null): boolean {
   if (!session) return false
-  return session.role === 'owner' || session.role === 'super_admin' || session.username === 'admin'
+  return session.role === 'owner' || session.role === 'super_admin' || session.role === 'admin' || session.username === 'admin'
 }
 
 export function hasOwnerAdminAccess(session: SessionPayload | null): boolean {
@@ -96,6 +112,7 @@ export function hasOwnerAdminAccess(session: SessionPayload | null): boolean {
   return (
     session.role === 'owner' ||
     session.role === 'super_admin' ||
+    session.role === 'admin' ||
     session.username === 'admin' ||
     session.role === 'pickleball_admin' ||
     session.role === 'pickleball_staff'
@@ -104,7 +121,7 @@ export function hasOwnerAdminAccess(session: SessionPayload | null): boolean {
 
 export function hasSuperAdminAccess(session: SessionPayload | null): boolean {
   if (!session) return false
-  return session.role === 'owner' || session.role === 'super_admin' || session.username === 'admin'
+  return session.role === 'owner' || session.role === 'super_admin' || session.role === 'admin' || session.username === 'admin'
 }
 
 export function hasPickleballAdminAccess(session: SessionPayload | null): boolean {
@@ -112,6 +129,7 @@ export function hasPickleballAdminAccess(session: SessionPayload | null): boolea
   return (
     session.role === 'owner' ||
     session.role === 'super_admin' ||
+    session.role === 'admin' ||
     session.username === 'admin' ||
     session.role === 'pickleball_admin'
   )
@@ -122,6 +140,7 @@ export function hasPickleballStaffAccess(session: SessionPayload | null): boolea
   return (
     session.role === 'owner' ||
     session.role === 'super_admin' ||
+    session.role === 'admin' ||
     session.username === 'admin' ||
     session.role === 'pickleball_admin' ||
     session.role === 'pickleball_staff'

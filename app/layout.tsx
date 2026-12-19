@@ -4,6 +4,7 @@ import { Inter, Playfair_Display } from 'next/font/google'
 import { PickleballProvider } from '@/context/PickleballContext'
 import { CottageProvider } from '@/context/CottageContext'
 import { SiteContentProvider } from '@/context/SiteContentContext'
+import { AuthProvider } from '@/context/AuthContext'
 import CookieConsent from '@/components/CookieConsent'
 import './globals.css'
 
@@ -45,11 +46,13 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} ${playfair.variable} bg-[#FDFBF7]`}>
       <body className="antialiased">
-        <PickleballProvider>
-          <CottageProvider>
-            <SiteContentProvider>{children}</SiteContentProvider>
-          </CottageProvider>
-        </PickleballProvider>
+        <AuthProvider>
+          <PickleballProvider>
+            <CottageProvider>
+              <SiteContentProvider>{children}</SiteContentProvider>
+            </CottageProvider>
+          </PickleballProvider>
+        </AuthProvider>
         <CookieConsent />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>

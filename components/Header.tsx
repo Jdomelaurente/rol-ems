@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ArrowUpRight, Menu, X } from 'lucide-react'
+import { NavbarAccountMenu } from '@/components/auth/NavbarAccountMenu'
 
 const links = [
   { href: '/home', hash: '#top', label: 'Home' },
@@ -21,11 +22,15 @@ export default function Header() {
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 border-b border-[#222222]/10 bg-[#FDFBF7]/95 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5 lg:px-10">
-        <Link href="/home" className="font-serif text-xl tracking-[-0.05em] text-[#1E5336]">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 lg:px-8">
+        <Link
+          href="/home"
+          className="shrink-0 whitespace-nowrap font-serif text-xl tracking-[-0.05em] text-[#1E5336]"
+        >
           ROL-EMS <span className="font-sans text-xs tracking-[0.2em] text-[#E1A728]">×</span> REBAR
         </Link>
-        <nav className="hidden gap-8 text-[10px] font-bold uppercase tracking-[0.16em] text-[#6B756B] lg:flex">
+
+        <nav className="hidden items-center gap-6 text-[10px] font-bold uppercase tracking-[0.15em] text-[#6B756B] lg:flex">
           {links.map((link) => {
             const targetHref = isHome && link.hash ? link.hash : link.href
             const active =
@@ -37,7 +42,9 @@ export default function Header() {
               <Link
                 key={link.href}
                 href={targetHref}
-                className={`group relative py-1 transition ${active ? 'text-[#1E5336]' : 'hover:text-[#1E5336]'}`}
+                className={`group relative whitespace-nowrap py-1 transition ${
+                  active ? 'text-[#1E5336]' : 'hover:text-[#1E5336]'
+                }`}
               >
                 {link.label}
                 <span
@@ -49,18 +56,30 @@ export default function Header() {
             )
           })}
         </nav>
-        <Link
-          href={isHome ? '#facilities' : '/home#facilities'}
-          className="hidden border-b border-[#1E5336] pb-1 text-[10px] font-bold uppercase tracking-[0.15em] text-[#1E5336] sm:block"
+
+        <div className="hidden shrink-0 items-center gap-3.5 lg:flex">
+          <Link
+            href={isHome ? '#facilities' : '/home#facilities'}
+            className="whitespace-nowrap border-b border-[#1E5336] pb-1 text-[10px] font-bold uppercase tracking-[0.15em] text-[#1E5336] hover:opacity-80 transition"
+          >
+            Make a booking <ArrowUpRight size={13} className="ml-0.5 inline" />
+          </Link>
+          <span className="h-4 w-px bg-[#222222]/15" aria-hidden="true" />
+          <NavbarAccountMenu />
+        </div>
+
+        <button
+          type="button"
+          aria-label="Toggle menu"
+          onClick={() => setMenuOpen(!menuOpen)}
+          className="p-1 text-[#1E5336] lg:hidden"
         >
-          Make a booking <ArrowUpRight size={13} className="ml-1 inline" />
-        </Link>
-        <button aria-label="Toggle menu" onClick={() => setMenuOpen(!menuOpen)} className="text-[#1E5336] lg:hidden">
-          {menuOpen ? <X /> : <Menu />}
+          {menuOpen ? <X size={22} /> : <Menu size={22} />}
         </button>
       </div>
+
       {menuOpen && (
-        <nav className="flex flex-col gap-5 border-t border-[#222222]/10 bg-[#FDFBF7] px-6 py-6 text-xs uppercase tracking-[0.14em] lg:hidden">
+        <nav className="flex flex-col gap-4 border-t border-[#222222]/10 bg-[#FDFBF7] px-6 py-5 text-xs uppercase tracking-[0.14em] lg:hidden">
           {links.map((link) => {
             const targetHref = isHome && link.hash ? link.hash : link.href
             const active =
@@ -73,12 +92,22 @@ export default function Header() {
                 key={link.href}
                 href={targetHref}
                 onClick={() => setMenuOpen(false)}
-                className={active ? 'font-bold text-[#1E5336]' : 'text-[#6B756B]'}
+                className={active ? 'font-bold text-[#1E5336]' : 'text-[#6B756B] hover:text-[#1E5336]'}
               >
                 {link.label}
               </Link>
             )
           })}
+          <Link
+            href={isHome ? '#facilities' : '/home#facilities'}
+            onClick={() => setMenuOpen(false)}
+            className="font-bold text-[#1E5336]"
+          >
+            Make a booking <ArrowUpRight size={13} className="ml-1 inline" />
+          </Link>
+          <div className="border-t border-[#222222]/10 pt-4">
+            <NavbarAccountMenu onNavigate={() => setMenuOpen(false)} />
+          </div>
         </nav>
       )}
     </header>

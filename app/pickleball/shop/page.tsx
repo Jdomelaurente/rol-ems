@@ -4,6 +4,7 @@ import React, { useState, useEffect, Suspense } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { usePickleball } from '@/context/PickleballContext'
+import { useAuth } from '@/context/AuthContext'
 import { ShopCategory, ShopItem, Paddle, PaymentMethod } from '@/lib/data'
 import ConsentCheckbox from '@/components/legal/ConsentCheckbox'
 import Navbar from '@/components/layout/Navbar'
@@ -34,6 +35,7 @@ function ShopContent() {
     openPlaySessions,
     rentPaddle,
   } = usePickleball()
+  const { guardAuthAction } = useAuth()
 
   // Main Dual-Mode Tab
   const [activeTab, setActiveTab] = useState<'rentals' | 'merchandise'>(
@@ -132,10 +134,16 @@ function ShopContent() {
   }
 
   const handleOpenRentModal = (paddle: Paddle) => {
-    setSelectedPaddle(paddle)
-    setRentalSuccessMessage(null)
-    setConsent(false)
-    setIsRentModalOpen(true)
+    guardAuthAction({
+      actionLabel: `rent ${paddle.name}`,
+      pendingActionKey: 'rent_paddle',
+      onAuthenticated: () => {
+        setSelectedPaddle(paddle)
+        setRentalSuccessMessage(null)
+        setConsent(false)
+        setIsRentModalOpen(true)
+      },
+    })
   }
 
   const handleConfirmRental = (e: React.FormEvent) => {
@@ -606,11 +614,17 @@ function ShopContent() {
                       <button
                         disabled={isOutOfStock}
                         onClick={() => {
-                          setActiveItem(item)
-                          setCheckoutQty(1)
-                          setSelectedVariant(item.variants?.[0] || '')
-                          setCheckoutMessage('')
-                          setCheckoutSuccess(false)
+                          guardAuthAction({
+                            actionLabel: `checkout ${item.name}`,
+                            pendingActionKey: 'checkout_merch',
+                            onAuthenticated: () => {
+                              setActiveItem(item)
+                              setCheckoutQty(1)
+                              setSelectedVariant(item.variants?.[0] || '')
+                              setCheckoutMessage('')
+                              setCheckoutSuccess(false)
+                            },
+                          })
                         }}
                         className={`mt-4 w-full py-2.5 text-[10px] uppercase tracking-[0.16em] font-bold transition ${
                           isOutOfStock

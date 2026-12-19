@@ -257,6 +257,7 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const savingRef = useRef(false)
   const dirtyRef = useRef(false)
   const stateUpdatedAtRef = useRef<string | null>(null)
+  const lastSyncAtRef = useRef(0)
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const loadRef = useRef<((force?: boolean) => Promise<void>) | null>(null)
 
@@ -333,6 +334,7 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         const parsed = await res.json()
         if (cancelled) return
         dirtyRef.current = false
+        lastSyncAtRef.current = Date.now()
         applyParsedState(parsed)
       } catch (e) {
         if (!cancelled) console.warn('Pickleball state sync notice:', e)
@@ -347,7 +349,10 @@ export const PickleballProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     channelRef.current = channel
 
     const onFocus = () => {
-      if (!savingRef.current) load(false)
+      if (!savingRef.current && Date.now() - lastSyncAtRef.current > 5000) {
+        lastSyncAtRef.current = Date.now()
+        load(false)
+      }
     }
 
     if (channel) {

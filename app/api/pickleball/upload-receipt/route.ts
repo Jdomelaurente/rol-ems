@@ -1,11 +1,19 @@
 import { NextResponse } from 'next/server'
 import path from 'node:path'
 import fs from 'node:fs'
+import { requireApiAuth } from '@/lib/auth/rbac'
+import { isValidOrigin } from '@/lib/auth/auth-service'
 
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024 // 5 MB
 
 export async function POST(request: Request) {
+  if (!isValidOrigin(request)) {
+    return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 })
+  }
+  const auth = await requireApiAuth()
+  if (!auth.ok) return auth.response
+
   try {
     const formData = await request.formData().catch(() => null)
     if (!formData) {

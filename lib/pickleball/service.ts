@@ -2875,6 +2875,7 @@ export async function placeShopOrder(payload: {
   customerEmail?: string
   notes?: string
   paymentMethod?: string
+  userId?: string
   items: { productId: string; quantity: number; variant?: string }[]
 }): Promise<{ success: boolean; order?: ShopOrder; error?: string }> {
   const customerName = sanitizeText(payload.customerName, 120)
@@ -2940,6 +2941,7 @@ export async function placeShopOrder(payload: {
   const newOrder: ShopOrder = {
     id: `ord-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
     orderNumber: `SHP-${Date.now().toString().slice(-6)}`,
+    ...(payload.userId ? { userId: payload.userId } : {}),
     customerName,
     customerPhone,
     customerEmail,

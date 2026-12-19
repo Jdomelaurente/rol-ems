@@ -10,6 +10,7 @@ import {
   deleteCoachingBooking,
 } from '@/lib/pickleball/service'
 import { getSession, hasPickleballStaffAccess } from '@/lib/auth/session'
+import { requireApiAuth } from '@/lib/auth/rbac'
 
 export async function GET(request: Request) {
   try {
@@ -56,6 +57,9 @@ export async function POST(request: Request) {
     }
 
     if (action === 'book_session') {
+      const auth = await requireApiAuth()
+      if (!auth.ok) return auth.response
+
       if (!body.coachId || !body.coachName || !body.playerName || !body.date || !body.time) {
         return NextResponse.json({ error: 'Missing required coaching booking fields' }, { status: 400 })
       }
